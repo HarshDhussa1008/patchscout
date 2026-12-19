@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "patchscout"
+version = "0.1.0"
+description = "Background agent that inventories installed applications, finds known vulnerabilities and newer releases, and sends a summary to MS Teams or email."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+dependencies = []          # standard library only, on purpose
+keywords = ["vulnerability", "inventory", "cve", "nvd", "osv", "security", "teams"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: Microsoft :: Windows",
+  "Operating System :: MacOS",
+  "Operating System :: POSIX :: Linux",
+  "Topic :: Security",
+]
+
+[project.scripts]
+patchscout = "patchscout.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+patchscout = ["py.typed", "config.example.toml"]

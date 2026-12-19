@@ -1,0 +1,194 @@
+# PatchScout
+
+**A small background agent for Windows, macOS and Linux laptops.** It lists the
+applications installed on the machine, finds known vulnerabilities (CVEs) for
+the installed versions, checks for newer releases, and sends a short summary
+to **Microsoft Teams** or **email**.
+
+- **No dependencies.** It uses only the Python standard library (3.9+), so it
+  installs on locked-down corporate laptops without pulling anything from PyPI.
+- **No admin rights needed.** It reads the same data as "Apps & features" or
+  `/Applications`, and schedules itself as a per-user task.
+- **Free data sources.** NVD, OSV.dev, the Homebrew API and Repology. API keys
+  are optional.
+
+> Status: proof of concept. Matching app names to vulnerability databases is
+> hard. Read [Accuracy and limitations](#accuracy-and-limitations) before you
+> rely on the results.
+
+```
+┌─────────────┐   ┌───────────────────────┐   ┌──────────────────────┐   ┌──────────────┐
+│  Inventory  │──▶│  Match to identifiers │──▶│  Look up             │──▶│  Report      │
+│  registry / │   │  curated catalog,     │   │  NVD CVEs + CISA KEV │   │  JSON · CSV  │
+│  .app / dpkg│   │  else heuristics      │   │  OSV (Linux pkgs)    │   │  MD · HTML   │
+│  rpm / snap │   │                       │   │  Homebrew / Repology │   │  Teams/email │
+└─────────────┘   └───────────────────────┘   └──────────────────────┘   └──────────────┘
+```
+
+See [`examples/sample-report.md`](examples/sample-report.md) for what a report looks like.
+
+## Quick start
+
+```bash
+pip install git+https://github.com/<you>/patchscout   # or: pip install .  from a clone
+
+patchscout inventory                    # what is installed? (no network)
+patchscout scan --max-apps 20 --print   # quick trial: CVEs + latest versions for 20 apps
+patchscout scan                         # full scan, reports in ~/.patchscout/reports
+```
+
+Each scan writes four files:
+
+| File | What it holds |
+|---|---|
+| `patchscout-<host>-<time>.json` | The summary and the full scan, for machines and dashboards |
+| `...-inventory.csv` | Every app with its version, latest version, CVE count and CVE IDs. Opens in Excel |
+| `....md` / `....html` | A readable summary. The HTML is the email body |
+
+## What it checks
+
+| Platform | Inventory source | Vulnerabilities | Latest version |
+|---|---|---|---|
+| Windows | Registry Uninstall keys (HKLM 64/32-bit, HKCU) | NVD | Homebrew cask/formula, Repology |
+| macOS | `/Applications`, `~/Applications` (Info.plist), Homebrew | NVD | Homebrew, Repology |
+| Linux | dpkg / rpm, snap, flatpak | **OSV.dev** for distro packages (Debian, Ubuntu, Rocky, Alma); NVD for desktop apps | Homebrew, Repology |
+
+CVEs that CISA lists as **Known Exploited** are flagged and sorted to the top.
+
+## Send the summary to Teams
+
+Microsoft has retired the old Office 365 "Incoming Webhook" connectors. Use a **Workflows** webhook instead:
+
+1. In the Teams channel, open **⋯ → Workflows**. Choose the template
+   **"Post to a channel when a webhook request is received"** and copy the URL it gives you.
+2. Set the URL and send a test message:
+
+```bash
+export PATCHSCOUT_TEAMS_WEBHOOK="https://...logic.azure.com/..."   # Windows: setx PATCHSCOUT_TEAMS_WEBHOOK "..."
+patchscout notify --test
+patchscout scan --notify
+```
+
+## Send the summary by email
+
+```bash
+patchscout init-config        # writes ~/.patchscout/config.toml (permissions 600)
+```
+
+```toml
+[notify.email]
+enabled = true
+smtp_host = "smtp.office365.com"
+smtp_port = 587
+username = "patchscout@example.com"
+from = "patchscout@example.com"
+to = ["security-team@example.com"]
+# password: set PATCHSCOUT_SMTP_PASSWORD, or put it here
+```
+
+The email has an HTML summary, with the JSON report and the CSV inventory attached.
+
+## Run it in the background
+
+```bash
+patchscout schedule install --every-hours 24 --dry-run   # shows exactly what it will do
+patchscout schedule install --every-hours 24
+patchscout schedule status
+patchscout schedule uninstall
+```
+
+| OS | Mechanism (per user, no admin) |
+|---|---|
+| Windows | Task Scheduler task `PatchScout`, run with `pythonw`, so no console window appears |
+| macOS | launchd agent `~/Library/LaunchAgents/io.github.patchscout.agent.plist`, low priority |
+| Linux | systemd user timer (`patchscout.timer`), or a crontab line if systemd is not available |
+
+If you would rather not use an OS scheduler (for example in a container), run
+`patchscout daemon --every-hours 24`.
+
+> Scheduled runs **do not see variables exported in your shell**. Use
+> `setx` on Windows, or put the settings in `~/.patchscout/config.toml`.
+
+## Configuration
+
+Every setting is optional. `patchscout init-config` writes a commented example
+([`config.example.toml`](src/patchscout/config.example.toml)). Config is read in this order:
+`--config FILE`, then `./patchscout.toml`, then `~/.patchscout/config.toml`, then `~/.patchscout/config.json`.
+
+| Environment variable | Purpose |
+|---|---|
+| `NVD_API_KEY` | [Free NVD key](https://nvd.nist.gov/developers/request-an-api-key). Raises the limit from 5 to 50 requests per 30 s, so scans are about 10x faster. **Recommended.** |
+| `PATCHSCOUT_TEAMS_WEBHOOK` | Teams Workflows webhook URL. Setting it enables Teams |
+| `PATCHSCOUT_SMTP_PASSWORD` | SMTP password |
+| `PATCHSCOUT_CA_BUNDLE` | PEM CA bundle for corporate proxies that inspect TLS. `HTTPS_PROXY` is honoured automatically |
+
+Useful options: `report.min_severity`, `notify.only_if_findings` (stay quiet on clean
+machines), `sources.max_apps`, `inventory.exclude` (regexes for noise such as
+redistributables and drivers).
+
+## Accuracy and limitations
+
+- **Name matching is the weak point.** NVD identifies products by CPE
+  (`vendor:product`), but installers report free-text names. The
+  [curated catalog](src/patchscout/catalog.py) covers about 55 popular apps
+  reliably. For any other app, PatchScout guesses the CPE from the name, and
+  the report marks those results as **`heuristic`**. Adding catalog entries is
+  the easiest way to improve accuracy, and pull requests are welcome.
+- **Version checks are done locally.** PatchScout downloads a product's CVEs
+  once (cached) and evaluates each CVE's version ranges and "only on
+  platform X" conditions itself. This was verified against the live API:
+  NVD's own version filter misses range-based records. For example, it
+  returned none of the 15 CVEs affecting 7-Zip 23.01, including the
+  actively exploited CVE-2025-0411. Records with no version information at
+  all are ignored, because they would flag every version forever.
+- **Linux distro packages use OSV only.** Ubuntu and Debian back-port fixes
+  without changing the upstream version, so these packages are not compared
+  with upstream releases. OSV's per-distro data, with the distro's own
+  severity priority, is the accurate source. Binary packages are grouped by
+  source package. CISA KEV flags currently come only from NVD.
+- **"Latest version" comes from package-manager metadata.** It can lag
+  vendor releases by a day or two. It can also differ for apps with
+  per-platform version schemes, such as Microsoft Office.
+- **Old installs produce long lists.** Chrome 120 matches about 4,000 CVEs
+  in late 2026. The summary shows counts and the top 3 per app; the
+  JSON/CSV hold everything.
+- **First scans are slow without an NVD key** (about 6 s per request). Results
+  are cached in `~/.patchscout/cache.sqlite3`: CVEs for 1 day, CPE matches for 30 days.
+- **Not covered yet:** Microsoft Store/Appx apps, browser extensions, OS-level
+  patches (Windows KBs, macOS updates), and language packages (pip, npm).
+
+## Privacy
+
+`patchscout scan --offline` makes no network calls. Otherwise, product names
+and versions go to the public APIs listed in [SECURITY.md](SECURITY.md), and
+the summary goes only to the channels you configure. The hostname appears in
+reports by default; set `include_hostname = false` to leave it out. **Check
+your organisation's policy before deploying this on corporate machines.**
+
+## Fleet deployment ideas
+
+- Push with Intune, Jamf or Ansible: `pip install patchscout`, a config file
+  in `~/.patchscout/`, then `patchscout schedule install`.
+- Freeze to a single executable with PyInstaller
+  (`pyinstaller -F -n patchscout src/patchscout/__main__.py`) for machines without Python.
+- Collect the JSON reports centrally, for example by email to a shared
+  mailbox or a Power Automate flow that writes rows to a SharePoint list or
+  Excel workbook.
+
+## Roadmap
+
+- [ ] Inventory: Microsoft Store (Appx) apps, winget, Chocolatey, Mac App Store
+- [ ] endoflife.date: flag end-of-life products (old Java, Python, Node)
+- [ ] GitHub Security Advisories as a second CVE source
+- [ ] Optional central collector with a fleet-wide dashboard
+- [ ] Signed release binaries
+
+## Development
+
+```bash
+git clone https://github.com/<you>/patchscout && cd patchscout
+python -m unittest discover -s tests -t . -v   # offline, no network needed
+PYTHONPATH=src python -m patchscout inventory
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Licence: [MIT](LICENSE).

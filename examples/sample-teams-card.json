@@ -1,0 +1,92 @@
+{
+  "type": "message",
+  "attachments": [
+    {
+      "contentType": "application/vnd.microsoft.card.adaptive",
+      "contentUrl": null,
+      "content": {
+        "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+        "type": "AdaptiveCard",
+        "version": "1.4",
+        "msteams": {
+          "width": "Full"
+        },
+        "body": [
+          {
+            "type": "TextBlock",
+            "size": "Large",
+            "weight": "Bolder",
+            "text": "PatchScout: DEMO-LAPTOP"
+          },
+          {
+            "type": "TextBlock",
+            "isSubtle": true,
+            "spacing": "None",
+            "wrap": true,
+            "text": "Windows 11 (10.0.26100) \u00b7 2026-12-19T07:42:12+00:00"
+          },
+          {
+            "type": "FactSet",
+            "facts": [
+              {
+                "title": "Apps scanned",
+                "value": "6"
+              },
+              {
+                "title": "Vulnerable apps",
+                "value": "3"
+              },
+              {
+                "title": "Critical / High",
+                "value": "1 / 2"
+              },
+              {
+                "title": "Actively exploited (KEV)",
+                "value": "1"
+              },
+              {
+                "title": "Outdated apps",
+                "value": "4"
+              }
+            ]
+          },
+          {
+            "type": "TextBlock",
+            "weight": "Bolder",
+            "text": "Top vulnerable applications",
+            "spacing": "Medium"
+          },
+          {
+            "type": "TextBlock",
+            "wrap": true,
+            "spacing": "Small",
+            "text": "**Google Chrome** 120.0.6099.130 \u2192 131.0.6778.205 \u00b7 1C/1H/0M \u00b7 \u26a0\ufe0f actively exploited \u00b7 [CVE-2026-1111](https://nvd.nist.gov/vuln/detail/CVE-2026-1111), [CVE-2026-1205](https://nvd.nist.gov/vuln/detail/CVE-2026-1205)"
+          },
+          {
+            "type": "TextBlock",
+            "wrap": true,
+            "spacing": "Small",
+            "text": "**7-Zip 23.01 (x64)** 23.01 \u2192 24.09 \u00b7 0C/1H/0M \u00b7 [CVE-2026-2002](https://nvd.nist.gov/vuln/detail/CVE-2026-2002)"
+          },
+          {
+            "type": "TextBlock",
+            "wrap": true,
+            "spacing": "Small",
+            "text": "**Zoom Workplace** 6.3.0 (44805) \u2192 6.3.5.6065 \u00b7 0C/0H/1M \u00b7 [CVE-2026-3003](https://nvd.nist.gov/vuln/detail/CVE-2026-3003)"
+          },
+          {
+            "type": "TextBlock",
+            "weight": "Bolder",
+            "text": "Updates available",
+            "spacing": "Medium"
+          },
+          {
+            "type": "TextBlock",
+            "wrap": true,
+            "text": "- 7-Zip 23.01 (x64): 23.01 \u2192 **24.09**\n- Google Chrome: 120.0.6099.130 \u2192 **131.0.6778.205**\n- Microsoft Visual Studio Code: 1.95.3 \u2192 **1.96.2**\n- Zoom Workplace: 6.3.0 (44805) \u2192 **6.3.5.6065**"
+          }
+        ]
+      }
+    }
+  ]
+}

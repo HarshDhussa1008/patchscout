@@ -1,0 +1,51 @@
+# PatchScout configuration. Every key is optional; defaults are shown.
+# Secrets are better set as environment variables:
+#   NVD_API_KEY, PATCHSCOUT_TEAMS_WEBHOOK, PATCHSCOUT_SMTP_PASSWORD, PATCHSCOUT_CA_BUNDLE
+# Scheduled runs (Task Scheduler / launchd / cron) do not see your shell's
+# variables. If you put secrets here instead, keep this file readable only by you.
+
+[general]
+# output_dir = "~/.patchscout/reports"
+# cache_file = "~/.patchscout/cache.sqlite3"
+# ca_bundle = ""            # PEM bundle if a corporate proxy inspects TLS
+include_hostname = true
+include_username = false
+keep_reports = 30
+workers = 4
+
+[inventory]
+include_os_packages = true    # dpkg/rpm on Linux
+include_system_apps = false   # /System/Applications on macOS
+# exclude = ['^Microsoft Visual C\+\+ .*Redistributable', 'Language Pack']   # replaces the defaults
+
+[sources]
+nvd = true
+nvd_api_key = ""              # free: https://nvd.nist.gov/developers/request-an-api-key
+heuristic_cpe = true          # guess the NVD product for apps not in the catalog
+osv = true
+osv_detail_limit = 3000
+releases = true
+max_apps = 0                  # 0 = all
+
+[report]
+min_severity = "LOW"          # LOW | MEDIUM | HIGH | CRITICAL
+top_n = 15
+
+[notify]
+only_if_findings = false
+
+[notify.teams]
+enabled = false
+webhook_url = ""              # Teams Workflows webhook URL (or PATCHSCOUT_TEAMS_WEBHOOK)
+
+[notify.email]
+enabled = false
+smtp_host = "smtp.office365.com"
+smtp_port = 587
+starttls = true
+use_ssl = false
+username = ""
+password = ""                 # or PATCHSCOUT_SMTP_PASSWORD
+from = ""
+to = []                       # ["security-team@example.com"]
+subject_prefix = "[PatchScout]"
