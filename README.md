@@ -5,7 +5,7 @@ applications installed on the machine, finds known vulnerabilities (CVEs) for
 the installed versions, checks for newer releases, and sends a short summary
 to **Microsoft Teams** or **email**.
 
-- **No dependencies.** It uses only the Python standard library (3.9+), so it
+- **No dependencies.** It uses only the Python standard library (3.10+), so it
   installs on locked-down corporate laptops without pulling anything from PyPI.
 - **No admin rights needed.** It reads the same data as "Apps & features" or
   `/Applications`, and schedules itself as a per-user task.

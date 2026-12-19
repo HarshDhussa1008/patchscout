@@ -1,3 +1,4 @@
+import os
 import plistlib
 import unittest
 
@@ -7,7 +8,8 @@ from patchscout import scheduler
 class SchedulerTests(unittest.TestCase):
     def test_wrapper_passes_global_flags_first(self):
         src = scheduler.wrapper_source("/etc/patchscout.toml")
-        self.assertIn("['--quiet', '--config', '/etc/patchscout.toml', 'scan', '--notify']", src)
+        expected = ["--quiet", "--config", os.path.abspath("/etc/patchscout.toml"), "scan", "--notify"]
+        self.assertIn(repr(expected), src)
         compile(src, "run_scan.py", "exec")
 
     def test_launchd_plist_is_valid(self):

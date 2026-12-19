@@ -15,7 +15,7 @@ Thanks for helping! The most useful contributions, roughly in order:
 Ground rules:
 
 - Standard library only. Laptops in locked-down environments must be able to run it.
-- Python 3.9+.
+- Python 3.10+.
 - Add a unit test with canned API responses (see `tests/fakes.py`); tests must not use the network.
 
 Run the tests with:

@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Background agent that inventories installed applications, finds known vulnerabilities and newer releases, and sends a summary to MS Teams or email."
 readme = "README.md"
 license = { text = "MIT" }
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 dependencies = []          # standard library only, on purpose
 keywords = ["vulnerability", "inventory", "cve", "nvd", "osv", "security", "teams"]
 classifiers = [
