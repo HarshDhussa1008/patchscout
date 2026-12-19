@@ -1,0 +1,54 @@
+name: Identity index
+
+# Rebuilds the winget + Homebrew identity index weekly and publishes it as
+# the asset of the "identity-index" release. Installed agents download it
+# from there (config: identity.index_url) at most once a week.
+
+on:
+  schedule:
+    - cron: "23 4 * * 1"      # Mondays 04:23 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pyyaml
+
+      - name: Fetch winget-pkgs (shallow) and Homebrew casks
+        run: |
+          git clone --depth 1 --single-branch https://github.com/microsoft/winget-pkgs "$RUNNER_TEMP/winget-pkgs"
+          curl -fsSL -o "$RUNNER_TEMP/cask.json" https://formulae.brew.sh/api/cask.json
+
+      - name: Build index
+        run: |
+          python tools/build_identity_index.py \
+            --winget "$RUNNER_TEMP/winget-pkgs" --casks "$RUNNER_TEMP/cask.json" \
+            --out dist/identity-index.json.gz
+
+      - name: Sanity check
+        run: |
+          python - <<'PY'
+          import gzip, json
+          d = json.load(gzip.open("dist/identity-index.json.gz"))
+          w, c = len(d["winget"]), len(d["casks"])
+          print(f"winget={w} casks={c}")
+          assert w > 10000 and c > 5000, "index suspiciously small, not publishing"
+          PY
+
+      - name: Publish release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view identity-index >/dev/null 2>&1 || \
+            gh release create identity-index --title "Identity index" --latest=false \
+              --notes "Weekly-rebuilt winget/Homebrew identity index used by PatchScout agents."
+          gh release upload identity-index dist/identity-index.json.gz --clobber

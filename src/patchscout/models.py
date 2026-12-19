@@ -60,7 +60,11 @@ class AppFinding:
     latest: Optional[Release] = None
     outdated: Optional[bool] = None
     cpe: str = ""                  # vendor:product used for the NVD lookup
-    match_confidence: str = ""     # catalog / heuristic / ""
+    match_confidence: str = ""     # catalog / heuristic / exact (OSV) / ""
+    identity_source: str = ""      # winget / homebrew-cask / homebrew-formula
+    identity_id: str = ""          # e.g. Google.Chrome, google-chrome
+    identity_method: str = ""      # product-code / bundle-id / app-name / display-name / brew
+    assessed: bool = True          # False: no reliable identity, vulnerabilities not checked
     errors: List[str] = field(default_factory=list)
 
     @property

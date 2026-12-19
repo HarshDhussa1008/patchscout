@@ -27,4 +27,4 @@ patchscout = "patchscout.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-patchscout = ["py.typed", "config.example.toml"]
+patchscout = ["py.typed", "config.example.toml", "data/*.json.gz"]

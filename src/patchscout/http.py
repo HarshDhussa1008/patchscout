@@ -156,6 +156,12 @@ class HttpClient:
             self.cache.set(cache_key, {"v": value}, ttl)
         return value
 
+    def get_bytes(self, url: str, timeout: float = 120) -> bytes:
+        """Plain binary download (follows redirects), no caching."""
+        req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+        with urllib.request.urlopen(req, timeout=timeout, context=self._ctx) as resp:
+            return resp.read()
+
     def get_json(self, url: str, **kw: Any) -> Any:
         return self.request_json("GET", url, **kw)
 

@@ -2,9 +2,10 @@
 
 Thanks for helping! The most useful contributions, roughly in order:
 
-1. **Catalog entries** (`src/patchscout/catalog.py`): map an app's display name
-   to its NVD CPE `vendor:product`, Homebrew cask/formula and Repology project.
-   Find the CPE at <https://nvd.nist.gov/products/cpe/search>.
+1. **Catalog entries** (`src/patchscout/catalog.py`): map a product (its
+   winget ID and Homebrew cask) to its NVD CPE `vendor:product`. Look at
+   the "Not assessed" and `heuristic` rows of your reports for candidates, and
+   find the CPE at <https://nvd.nist.gov/products/cpe/search>.
 2. **Noise filters** (`DEFAULTS["inventory"]["exclude"]` in `config.py`) for
    entries that are not real applications.
 3. **New inventory sources**: Microsoft Store (Appx) packages, Chocolatey,

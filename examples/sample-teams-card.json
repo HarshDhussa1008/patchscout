@@ -23,7 +23,7 @@
             "isSubtle": true,
             "spacing": "None",
             "wrap": true,
-            "text": "Windows 11 (10.0.26100) \u00b7 2026-12-19T07:42:12+00:00"
+            "text": "Windows 11 (10.0.26100) \u00b7 2026-12-19T08:10:40+00:00"
           },
           {
             "type": "FactSet",
@@ -47,6 +47,10 @@
               {
                 "title": "Outdated apps",
                 "value": "4"
+              },
+              {
+                "title": "Not assessed",
+                "value": "1"
               }
             ]
           },
@@ -83,7 +87,7 @@
           {
             "type": "TextBlock",
             "wrap": true,
-            "text": "- 7-Zip 23.01 (x64): 23.01 \u2192 **24.09**\n- Google Chrome: 120.0.6099.130 \u2192 **131.0.6778.205**\n- Microsoft Visual Studio Code: 1.95.3 \u2192 **1.96.2**\n- Zoom Workplace: 6.3.0 (44805) \u2192 **6.3.5.6065**"
+            "text": "- 7-Zip 23.01 (x64): 23.01 \u2192 **24.09**\n- Google Chrome: 120.0.6099.130 \u2192 **131.0.6778.205**\n- Microsoft Visual Studio Code (User): 1.95.3 \u2192 **1.96.2**\n- Zoom Workplace: 6.3.0 (44805) \u2192 **6.3.5.6065**"
           }
         ]
       }

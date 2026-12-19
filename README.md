@@ -17,12 +17,12 @@ to **Microsoft Teams** or **email**.
 > rely on the results.
 
 ```
-┌─────────────┐   ┌───────────────────────┐   ┌──────────────────────┐   ┌──────────────┐
-│  Inventory  │──▶│  Match to identifiers │──▶│  Look up             │──▶│  Report      │
-│  registry / │   │  curated catalog,     │   │  NVD CVEs + CISA KEV │   │  JSON · CSV  │
-│  .app / dpkg│   │  else heuristics      │   │  OSV (Linux pkgs)    │   │  MD · HTML   │
-│  rpm / snap │   │                       │   │  Homebrew / Repology │   │  Teams/email │
-└─────────────┘   └───────────────────────┘   └──────────────────────┘   └──────────────┘
+┌─────────────┐   ┌────────────────────────┐   ┌──────────────────────┐   ┌──────────────┐
+│  Inventory  │──▶│  Identify              │──▶│  Look up             │──▶│  Report      │
+│  registry / │   │  ProductCode/bundle ID │   │  NVD CVEs + CISA KEV │   │  JSON · CSV  │
+│  .app / dpkg│   │  → winget / Homebrew   │   │  OSV (Linux pkgs)    │   │  MD · HTML   │
+│  rpm / snap │   │  → curated CPE catalog │   │  winget / Homebrew   │   │  Teams/email │
+└─────────────┘   └────────────────────────┘   └──────────────────────┘   └──────────────┘
 ```
 
 See [`examples/sample-report.md`](examples/sample-report.md) for what a report looks like.
@@ -126,14 +126,45 @@ Useful options: `report.min_severity`, `notify.only_if_findings` (stay quiet on 
 machines), `sources.max_apps`, `inventory.exclude` (regexes for noise such as
 redistributables and drivers).
 
+## How apps are identified
+
+Matching free-text names like "7-Zip 23.01 (x64)" to vulnerability databases
+is the hard part. Commercial scanners solve it with large, curated product
+catalogs. PatchScout gets most of the way there with **open, community-maintained
+data**, and it **refuses to guess** when it can't identify an app.
+
+1. **Strong identifiers first.**
+   - Windows: the Uninstall registry key name, which is the app's ProductCode.
+     It's looked up in [winget-pkgs](https://github.com/microsoft/winget-pkgs)
+     (about 17,000 packages), whose manifests record the exact ProductCode,
+     DisplayName and Publisher each installer writes. This is how
+     `winget upgrade` recognises installed apps.
+   - macOS: the bundle ID (`com.google.Chrome`), looked up among the bundle
+     IDs that [Homebrew casks](https://formulae.brew.sh/cask/) (about 7,000) install.
+2. **Names as a fallback, with checks.** Names are normalised: versions,
+   architecture and language tags are removed. The publisher must agree.
+   Side-by-side packages (Python 3.11 and 3.12, JDK 17 and 21) are told apart
+   by the installed version.
+3. **Product to CPE.** For [about 55 popular apps](src/patchscout/catalog.py),
+   a hand-checked NVD product is used (marked `catalog`). For other
+   identified apps, the CPE is searched using the app's *canonical* name and
+   publisher (marked `heuristic`).
+4. **No identity: no guess.** Such apps are listed as **Not assessed** in the
+   report instead of being guessed. Set `sources.guess_unresolved = true` if
+   you want guesses anyway.
+
+The index is about 1 MB gzipped. A copy is bundled with the package, and the
+[`identity-index` workflow](.github/workflows/identity-index.yml) rebuilds it
+every week and publishes it as a release asset. Agents download it at most
+once a week. To build it yourself, run `python tools/build_identity_index.py --help`.
+
+In a test of 36 typical corporate Windows entries, 29 were identified, all
+correctly. The remaining 7 were security agents, OEM utilities, runtimes and
+in-house tools, all reported as not assessed. Every unidentified app comes
+from a short list you can fix once, by adding it to the catalog.
+
 ## Accuracy and limitations
 
-- **Name matching is the weak point.** NVD identifies products by CPE
-  (`vendor:product`), but installers report free-text names. The
-  [curated catalog](src/patchscout/catalog.py) covers about 55 popular apps
-  reliably. For any other app, PatchScout guesses the CPE from the name, and
-  the report marks those results as **`heuristic`**. Adding catalog entries is
-  the easiest way to improve accuracy, and pull requests are welcome.
 - **Version checks are done locally.** PatchScout downloads a product's CVEs
   once (cached) and evaluates each CVE's version ranges and "only on
   platform X" conditions itself. This was verified against the live API:
@@ -177,7 +208,10 @@ your organisation's policy before deploying this on corporate machines.**
 
 ## Roadmap
 
-- [ ] Inventory: Microsoft Store (Appx) apps, winget, Chocolatey, Mac App Store
+- [x] Identity resolution through winget ProductCodes and Homebrew bundle IDs
+- [ ] Inventory: Microsoft Store (Appx) apps, Chocolatey, Mac App Store
+- [ ] Read version and signer from the executable (PE VersionInfo, Authenticode)
+- [ ] Fleet mode: rank "not assessed" apps across all machines to prioritise catalog work
 - [ ] endoflife.date: flag end-of-life products (old Java, Python, Node)
 - [ ] GitHub Security Advisories as a second CVE source
 - [ ] Optional central collector with a fleet-wide dashboard

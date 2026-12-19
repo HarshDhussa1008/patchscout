@@ -12,6 +12,7 @@ Each entry:
   cask      Homebrew cask token, for the latest version
   formula   Homebrew formula name, for the latest version
   repology  Repology project name, for the latest version
+  winget    regex on the winget PackageIdentifier (see identity.py)
 
 Contributions welcome: this list is the easiest place to improve accuracy.
 """
@@ -32,70 +33,80 @@ class CatalogEntry:
     cask: str = ""
     formula: str = ""
     repology: str = ""
+    winget: str = ""
 
 
 CATALOG: List[CatalogEntry] = [
-    CatalogEntry(r"^google chrome$|^google-chrome(-stable)?$|^com\.google\.chrome$", "google:chrome", cask="google-chrome"),
-    CatalogEntry(r"^mozilla firefox|^firefox$|^org\.mozilla\.firefox$", "mozilla:firefox", cask="firefox", repology="firefox"),
-    CatalogEntry(r"^mozilla thunderbird|^thunderbird$", "mozilla:thunderbird", cask="thunderbird", repology="thunderbird"),
-    CatalogEntry(r"^microsoft edge$|^microsoft-edge(-stable)?$", "microsoft:edge_chromium", cask="microsoft-edge"),
-    CatalogEntry(r"^brave( browser)?$|^brave-browser$", "brave:brave", cask="brave-browser"),
-    CatalogEntry(r"^opera$", "opera:opera_browser", cask="opera"),
-    CatalogEntry(r"^zoom( workplace)?$|^zoom\.us$|^zoom$", "zoom:meetings", cask="zoom"),
-    CatalogEntry(r"^slack$|^com\.slack\.slack$", "slack:slack", cask="slack"),
-    CatalogEntry(r"^microsoft teams", "microsoft:teams", cask="microsoft-teams"),
-    CatalogEntry(r"^discord$", "discord:discord", cask="discord"),
-    CatalogEntry(r"^(microsoft )?visual studio code$|^code$|^com\.visualstudio\.code", "microsoft:visual_studio_code", cask="visual-studio-code", repology="vscode"),
-    CatalogEntry(r"^notepad\+\+", r"notepad-plus-plus:notepad\+\+", repology="notepad++"),
-    CatalogEntry(r"^7-zip", "7-zip:7-zip", repology="7zip"),
-    CatalogEntry(r"^winrar", "rarlab:winrar"),
-    CatalogEntry(r"^vlc( media player)?$|^vlc$", "videolan:vlc_media_player", cask="vlc", repology="vlc"),
-    CatalogEntry(r"^git( version [\d.]+)?$|^git$", "git-scm:git", formula="git", repology="git"),
-    CatalogEntry(r"^github desktop$", "github:github_desktop", cask="github"),
-    CatalogEntry(r"^node\.?js$|^node$", "nodejs:node.js", formula="node", repology="node.js"),
-    CatalogEntry(r"^python \d", "python:python", repology="python"),
-    CatalogEntry(r"^docker desktop$|^docker$", "docker:desktop", cask="docker"),
-    CatalogEntry(r"^postman$", "postman:postman", cask="postman"),
-    CatalogEntry(r"^putty", "putty:putty", repology="putty"),
-    CatalogEntry(r"^winscp", "winscp:winscp", repology="winscp"),
-    CatalogEntry(r"^filezilla", "filezilla-project:filezilla_client", cask="filezilla", repology="filezilla"),
-    CatalogEntry(r"^wireshark", "wireshark:wireshark", cask="wireshark", repology="wireshark"),
-    CatalogEntry(r"^keepass(\b| )", "keepass:keepass", repology="keepass"),
-    CatalogEntry(r"^keepassxc", "keepassxc:keepassxc", cask="keepassxc", repology="keepassxc"),
-    CatalogEntry(r"^teamviewer", "teamviewer:teamviewer", cask="teamviewer"),
-    CatalogEntry(r"^anydesk", "anydesk:anydesk", cask="anydesk"),
-    CatalogEntry(r"^libreoffice", "libreoffice:libreoffice", cask="libreoffice", repology="libreoffice"),
-    CatalogEntry(r"^gimp", "gimp:gimp", cask="gimp", repology="gimp"),
-    CatalogEntry(r"^inkscape", "inkscape:inkscape", cask="inkscape", repology="inkscape"),
-    CatalogEntry(r"^audacity", "audacityteam:audacity", cask="audacity", repology="audacity"),
-    CatalogEntry(r"^obs studio|^obs$", "obsproject:obs_studio", cask="obs", repology="obs-studio"),
-    CatalogEntry(r"^adobe acrobat reader|^adobe acrobat \(64-bit\)|^adobe acrobat dc", "adobe:acrobat_reader_dc", cask="adobe-acrobat-reader"),
+    CatalogEntry(r"^google chrome$|^google-chrome(-stable)?$|^com\.google\.chrome$", "google:chrome", cask="google-chrome", winget=r"Google\.Chrome(\..+)?"),
+    CatalogEntry(r"^mozilla firefox|^firefox$|^org\.mozilla\.firefox$", "mozilla:firefox", cask="firefox", repology="firefox", winget=r"Mozilla\.Firefox(\..+)?"),
+    CatalogEntry(r"^mozilla thunderbird|^thunderbird$", "mozilla:thunderbird", cask="thunderbird", repology="thunderbird", winget=r"Mozilla\.Thunderbird(\..+)?"),
+    CatalogEntry(r"^microsoft edge$|^microsoft-edge(-stable)?$", "microsoft:edge_chromium", cask="microsoft-edge", winget=r"Microsoft\.Edge(\.Beta|\.Dev|\.Canary)?"),
+    CatalogEntry(r"^brave( browser)?$|^brave-browser$", "brave:brave", cask="brave-browser", winget=r"Brave\.Brave(\..+)?"),
+    CatalogEntry(r"^opera$", "opera:opera_browser", cask="opera", winget=r"Opera\.Opera(\..+)?"),
+    CatalogEntry(r"^zoom( workplace)?$|^zoom\.us$|^zoom$", "zoom:meetings", cask="zoom", winget=r"Zoom\.Zoom(\..+)?"),
+    CatalogEntry(r"^slack$|^com\.slack\.slack$", "slack:slack", cask="slack", winget=r"SlackTechnologies\.Slack(\..+)?"),
+    CatalogEntry(r"^microsoft teams", "microsoft:teams", cask="microsoft-teams", winget=r"Microsoft\.Teams(\..+)?"),
+    CatalogEntry(r"^discord$", "discord:discord", cask="discord", winget=r"Discord\.Discord(\..+)?"),
+    CatalogEntry(r"^(microsoft )?visual studio code$|^code$|^com\.visualstudio\.code", "microsoft:visual_studio_code", cask="visual-studio-code", repology="vscode", winget=r"Microsoft\.VisualStudioCode(\.Insiders)?"),
+    CatalogEntry(r"^notepad\+\+", r"notepad-plus-plus:notepad\+\+", repology="notepad++", winget=r"Notepad\+\+\.Notepad\+\+"),
+    CatalogEntry(r"^7-zip", "7-zip:7-zip", repology="7zip", winget=r"7zip\.7zip"),
+    CatalogEntry(r"^winrar", "rarlab:winrar", winget=r"RARLab\.WinRAR"),
+    CatalogEntry(r"^vlc( media player)?$|^vlc$", "videolan:vlc_media_player", cask="vlc", repology="vlc", winget=r"VideoLAN\.VLC"),
+    CatalogEntry(r"^git( version [\d.]+)?$|^git$", "git-scm:git", formula="git", repology="git", winget=r"Git\.Git"),
+    CatalogEntry(r"^github desktop$", "github:github_desktop", cask="github", winget=r"GitHub\.GitHubDesktop(\..+)?"),
+    CatalogEntry(r"^node\.?js$|^node$", "nodejs:node.js", formula="node", repology="node.js", winget=r"OpenJS\.NodeJS(\..+)?"),
+    CatalogEntry(r"^python \d", "python:python", repology="python", winget=r"Python\.Python\.\d+(\.\d+)?"),
+    CatalogEntry(r"^docker desktop$|^docker$", "docker:desktop", cask="docker-desktop", winget=r"Docker\.DockerDesktop"),
+    CatalogEntry(r"^postman$", "postman:postman", cask="postman", winget=r"Postman\.Postman(\.arm64)?"),
+    CatalogEntry(r"^putty", "putty:putty", repology="putty", winget=r"PuTTY\.PuTTY"),
+    CatalogEntry(r"^winscp", "winscp:winscp", repology="winscp", winget=r"WinSCP\.WinSCP(\..+)?"),
+    CatalogEntry(r"^filezilla", "filezilla-project:filezilla_client", repology="filezilla"),
+    CatalogEntry(r"^wireshark", "wireshark:wireshark", cask="wireshark-app", repology="wireshark", winget=r"WiresharkFoundation\.Wireshark"),
+    CatalogEntry(r"^keepass(\b| )", "keepass:keepass", repology="keepass", winget=r"DominikReichl\.KeePass(\..+)?"),
+    CatalogEntry(r"^keepassxc", "keepassxc:keepassxc", cask="keepassxc", repology="keepassxc", winget=r"KeePassXCTeam\.KeePassXC"),
+    CatalogEntry(r"^teamviewer", "teamviewer:teamviewer", cask="teamviewer", winget=r"TeamViewer\.TeamViewer(\..+)?"),
+    CatalogEntry(r"^anydesk", "anydesk:anydesk", cask="anydesk", winget=r"AnyDesk\.AnyDesk"),
+    CatalogEntry(r"^libreoffice", "libreoffice:libreoffice", cask="libreoffice", repology="libreoffice", winget=r"TheDocumentFoundation\.LibreOffice(\.PreRelease)?"),
+    CatalogEntry(r"^gimp", "gimp:gimp", cask="gimp", repology="gimp", winget=r"GIMP\.GIMP(\.\d+)?"),
+    CatalogEntry(r"^inkscape", "inkscape:inkscape", cask="inkscape", repology="inkscape", winget=r"Inkscape\.Inkscape"),
+    CatalogEntry(r"^audacity", "audacityteam:audacity", cask="audacity", repology="audacity", winget=r"Audacity\.Audacity"),
+    CatalogEntry(r"^obs studio|^obs$", "obsproject:obs_studio", cask="obs", repology="obs-studio", winget=r"OBSProject\.OBSStudio(\..+)?"),
+    CatalogEntry(r"^adobe acrobat reader|^adobe acrobat \(64-bit\)|^adobe acrobat dc", "adobe:acrobat_reader_dc", cask="adobe-acrobat-reader", winget=r"Adobe\.Acrobat\.Reader\..+"),
     CatalogEntry(r"^iterm2?$|^iterm$", "iterm2:iterm2", cask="iterm2"),
-    CatalogEntry(r"^openvpn connect", "openvpn:openvpn_connect", cask="openvpn-connect"),
+    CatalogEntry(r"^openvpn connect", "openvpn:openvpn_connect", cask="openvpn-connect", winget=r"OpenVPNTechnologies\.OpenVPNConnect"),
     CatalogEntry(r"^openssl$|^libssl\d", "openssl:openssl", formula="openssl@3", repology="openssl"),
-    CatalogEntry(r"^curl$", "haxx:curl", formula="curl", repology="curl"),
+    CatalogEntry(r"^curl$", "haxx:curl", formula="curl", repology="curl", winget=r"cURL\.cURL"),
     CatalogEntry(r"^openssh(-client|-server)?$", "openbsd:openssh", repology="openssh"),
     CatalogEntry(r"^sudo$", "sudo_project:sudo", repology="sudo"),
-    CatalogEntry(r"^intellij idea", "jetbrains:intellij_idea", cask="intellij-idea"),
-    CatalogEntry(r"^pycharm", "jetbrains:pycharm", cask="pycharm"),
-    CatalogEntry(r"^(oracle )?virtualbox", "oracle:vm_virtualbox", cask="virtualbox", repology="virtualbox"),
+    CatalogEntry(r"^intellij idea", "jetbrains:intellij_idea", cask="intellij-idea", winget=r"JetBrains\.IntelliJIDEA(\..+)?"),
+    CatalogEntry(r"^pycharm", "jetbrains:pycharm", cask="pycharm", winget=r"JetBrains\.PyCharm(\..+)?"),
+    CatalogEntry(r"^(oracle )?virtualbox", "oracle:vm_virtualbox", cask="virtualbox", repology="virtualbox", winget=r"Oracle\.VirtualBox"),
     CatalogEntry(r"^vmware workstation", "vmware:workstation"),
-    CatalogEntry(r"^vmware fusion", "vmware:fusion", cask="vmware-fusion"),
-    CatalogEntry(r"^dbeaver", "dbeaver:dbeaver", cask="dbeaver-community", repology="dbeaver"),
-    CatalogEntry(r"^signal$", "signal:signal-desktop", cask="signal"),
-    CatalogEntry(r"^telegram( desktop)?$", "telegram:telegram_desktop", cask="telegram-desktop"),
+    CatalogEntry(r"^vmware fusion", "vmware:fusion"),
+    CatalogEntry(r"^dbeaver", "dbeaver:dbeaver", cask="dbeaver-community", repology="dbeaver", winget=r"DBeaver\.DBeaver\..+"),
+    CatalogEntry(r"^signal$", "signal:signal-desktop", cask="signal", winget=r"OpenWhisperSystems\.Signal(\..+)?"),
+    CatalogEntry(r"^telegram( desktop)?$", "telegram:telegram_desktop", cask="telegram-desktop", winget=r"Telegram\.TelegramDesktop(\..+)?"),
     CatalogEntry(r"^whatsapp$", "whatsapp:whatsapp_desktop", cask="whatsapp"),
-    CatalogEntry(r"^spotify$", "spotify:spotify", cask="spotify"),
-    CatalogEntry(r"^dropbox$", "dropbox:dropbox", cask="dropbox"),
-    CatalogEntry(r"^1password", "1password:1password", cask="1password"),
-    CatalogEntry(r"^tableau desktop", "tableau:tableau_desktop"),
-    CatalogEntry(r"^java (\d+ )?update|^java\(tm\)|^jre", "oracle:jre"),
+    CatalogEntry(r"^spotify$", "spotify:spotify", cask="spotify", winget=r"Spotify\.Spotify"),
+    CatalogEntry(r"^dropbox$", "dropbox:dropbox", cask="dropbox", winget=r"Dropbox\.Dropbox"),
+    CatalogEntry(r"^1password", "1password:1password", cask="1password", winget=r"AgileBits\.1Password(\.Beta)?"),
+    CatalogEntry(r"^tableau desktop", "tableau:tableau_desktop", winget=r"Tableau\.Desktop"),
+    CatalogEntry(r"^java (\d+ )?update|^java\(tm\)|^jre", "oracle:jre", winget=r"Oracle\.JavaRuntimeEnvironment"),
 ]
 
 _COMPILED = [(re.compile(e.match, re.IGNORECASE), e) for e in CATALOG]
 
 
-def lookup(app: App) -> Optional[CatalogEntry]:
+def lookup(app: App, identity=None) -> Optional[CatalogEntry]:
+    """Catalog entry for an app: by resolved identity first, then by name."""
+    if identity is not None:
+        for rx, entry in _COMPILED:
+            if identity.source == "winget" and entry.winget and re.fullmatch(entry.winget, identity.id, re.IGNORECASE):
+                return entry
+            if identity.source == "homebrew-cask" and entry.cask == identity.id:
+                return entry
+            if identity.source == "homebrew-formula" and entry.formula and entry.formula == identity.id:
+                return entry
     candidates = [app.name, app.identifier]
     for rx, entry in _COMPILED:
         if any(c and rx.search(c) for c in candidates):

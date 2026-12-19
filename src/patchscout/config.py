@@ -44,11 +44,20 @@ DEFAULTS: Dict[str, Any] = {
     "sources": {
         "nvd": True,
         "nvd_api_key": "",             # or env NVD_API_KEY (strongly recommended)
-        "heuristic_cpe": True,         # guess NVD product for apps not in the catalog
+        "heuristic_cpe": True,         # guess the NVD product for identified apps not in the catalog
+        "guess_unresolved": False,     # also guess from raw names of unidentified apps (noisy)
         "osv": True,                   # Debian/Ubuntu/Rocky/Alma packages
         "osv_detail_limit": 3000,      # max distinct OSV advisories to fetch details for
         "releases": True,              # Homebrew + Repology latest-version lookups
         "max_apps": 0,                 # 0 = no limit (useful to cap NVD time)
+    },
+    "identity": {
+        "enabled": True,
+        # Weekly-rebuilt index (winget + Homebrew). The copy bundled with the
+        # package is used when this is empty or unreachable.
+        "index_url": "https://github.com/HarshDhussa1008/patchscout/releases/download/identity-index/identity-index.json.gz",
+        "cache_path": os.path.join(HOME_DIR, "identity-index.json.gz"),
+        "refresh_days": 7,
     },
     "report": {
         "min_severity": "LOW",         # hide vulns below this in summaries

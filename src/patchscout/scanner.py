@@ -12,7 +12,7 @@ from patchscout import __version__, catalog
 from patchscout import version as ver
 from patchscout.http import Cache, HttpClient
 from patchscout.inventory import apply_excludes, collect, host_info
-from patchscout.models import App, AppFinding, ScanResult
+from patchscout.models import App, AppFinding, Release, ScanResult
 from patchscout.sources.nvd import NvdSource
 from patchscout.sources.osv import OsvSource, ecosystem_from_os_release
 from patchscout.sources.releases import ReleaseSource
@@ -30,6 +30,7 @@ def scan(
     apps: Optional[List[App]] = None,
     http: Optional[HttpClient] = None,
     progress: Optional[Callable[[str], None]] = None,
+    index=None,
 ) -> ScanResult:
     say = progress or (lambda msg: log.info(msg))
     g, inv, src = cfg["general"], cfg["inventory"], cfg["sources"]
@@ -68,16 +69,31 @@ def scan(
             else:
                 warnings.append("OSV: this Linux distribution is not supported yet")
 
-        # 2) NVD + latest release for desktop apps (and catalogued OS packages)
+        # 2) Identify desktop apps by strong identifiers (winget / Homebrew)
+        if index is None and cfg.get("identity", {}).get("enabled", True):
+            from patchscout.identity import load_index
+
+            index = load_index(cfg, http)
+            if index:
+                sources_used.append("identity-index")
+            else:
+                warnings.append("Identity index unavailable: falling back to name matching")
+
         # Distro packages are left to OSV: the distro back-ports fixes, so
         # comparing them with upstream releases or NVD ranges is misleading.
-        targets = [(a, catalog.lookup(a)) for a in apps if not a.os_package]
+        targets = []
+        for a in apps:
+            if a.os_package:
+                continue
+            ident = index.resolve(a) if index else None
+            targets.append((a, ident, catalog.lookup(a, ident)))
         if src["max_apps"]:
-            targets.sort(key=lambda t: t[1] is None)        # catalogued apps first
+            # catalogued first, then identified, then the rest
+            targets.sort(key=lambda t: (t[2] is None, t[1] is None))
             targets = targets[: src["max_apps"]]
 
         nvd = NvdSource(http, src["nvd_api_key"], src["heuristic_cpe"]) if src["nvd"] else None
-        rel = ReleaseSource(http, heuristic=True) if src["releases"] else None
+        rel = ReleaseSource(http, heuristic=src.get("guess_unresolved", False)) if src["releases"] else None
         if nvd:
             sources_used.append("nvd")
             if not src["nvd_api_key"]:
@@ -91,26 +107,39 @@ def scan(
         say(f"Checking {len(targets)} applications for CVEs and newer releases...")
 
         def work(item):
-            app, entry = item
+            app, ident, entry = item
             f = findings[app.key]
+            if ident:
+                f.identity_source, f.identity_id, f.identity_method = ident.source, ident.id, ident.method
             if nvd:
                 try:
                     vp = None
                     if entry and entry.cpe:
                         vendor, product = entry.cpe.split(":", 1)
                         vp, f.match_confidence = (vendor, product), "catalog"
-                    elif nvd.heuristic:
-                        vp = nvd.guess_product(app)
+                    elif nvd.heuristic and (ident or src.get("guess_unresolved")):
+                        # an identified app is guessed from its canonical name and publisher
+                        probe = App(ident.name, app.version, ident.publisher or app.publisher) if ident else app
+                        vp = nvd.guess_product(probe)
                         if vp:
                             f.match_confidence = "heuristic"
                     if vp:
                         f.cpe = f"{vp[0]}:{vp[1]}"
                         f.vulns.extend(nvd.vulns_for(vp[0], vp[1], app.version))
+                    else:
+                        f.assessed = False
                 except Exception as e:
                     f.errors.append(f"nvd: {e}")
             if rel:
                 try:
-                    f.latest = rel.latest(app, entry)
+                    if ident and ident.latest:
+                        url = (f"https://winstall.app/apps/{ident.id}" if ident.source == "winget"
+                               else f"https://formulae.brew.sh/cask/{ident.id}")
+                        f.latest = Release(ident.latest, ident.source, url)
+                    elif ident and ident.source == "homebrew-formula":
+                        f.latest = rel.formula(ident.id)
+                    else:
+                        f.latest = rel.latest(app, entry)
                     if f.latest:
                         f.outdated = ver.is_outdated(app.version, f.latest.latest_version)
                 except Exception as e:

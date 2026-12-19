@@ -21,11 +21,18 @@ include_system_apps = false   # /System/Applications on macOS
 [sources]
 nvd = true
 nvd_api_key = ""              # free: https://nvd.nist.gov/developers/request-an-api-key
-heuristic_cpe = true          # guess the NVD product for apps not in the catalog
+heuristic_cpe = true          # guess the NVD product for identified apps not in the catalog
+guess_unresolved = false      # also guess for apps with no reliable identity (noisy)
 osv = true
 osv_detail_limit = 3000
 releases = true
 max_apps = 0                  # 0 = all
+
+[identity]
+enabled = true
+# index_url = "https://github.com/HarshDhussa1008/patchscout/releases/download/identity-index/identity-index.json.gz"
+# index_url = ""              # empty = only use the copy bundled with the package
+refresh_days = 7
 
 [report]
 min_severity = "LOW"          # LOW | MEDIUM | HIGH | CRITICAL
