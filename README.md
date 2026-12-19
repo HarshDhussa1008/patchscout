@@ -29,13 +29,46 @@ See [`examples/sample-report.md`](examples/sample-report.md) for what a report l
 
 ## Quick start
 
-```bash
-pip install git+https://github.com/<you>/patchscout   # or: pip install .  from a clone
+You need **Python 3.10 or newer**. Git isn't required: pip downloads the zip.
 
+**Windows** (PowerShell):
+
+```powershell
+py --version     # must be 3.10+; if missing, install Python from python.org or the Microsoft Store
+py -m pip install --user https://github.com/HarshDhussa1008/patchscout/archive/refs/heads/main.zip
+```
+
+**macOS / Linux**:
+
+```bash
+python3 --version   # must be 3.10+ (macOS's built-in python3 is often 3.9: use python.org or `brew install python`)
+python3 -m pip install --user https://github.com/HarshDhussa1008/patchscout/archive/refs/heads/main.zip
+```
+
+If pip refuses with "externally-managed-environment" (common with Homebrew
+Python and recent Linux distributions), install into a virtual environment:
+
+```bash
+python3 -m venv ~/.patchscout-venv
+~/.patchscout-venv/bin/pip install https://github.com/HarshDhussa1008/patchscout/archive/refs/heads/main.zip
+# then run ~/.patchscout-venv/bin/patchscout
+```
+
+If the `patchscout` command isn't found, its folder isn't on your PATH: run
+`py -m patchscout` on Windows or `python3 -m patchscout` on macOS/Linux instead.
+To update later, rerun the install command with `--upgrade`.
+
+Then try it:
+
+```bash
 patchscout inventory                    # what is installed? (no network)
 patchscout scan --max-apps 20 --print   # quick trial: CVEs + latest versions for 20 apps
 patchscout scan                         # full scan, reports in ~/.patchscout/reports
 ```
+
+A [free NVD API key](https://nvd.nist.gov/developers/request-an-api-key) makes
+scans about 10x faster (`setx NVD_API_KEY "..."` on Windows,
+`export NVD_API_KEY="..."` on macOS/Linux, or `nvd_api_key` in the config file).
 
 Each scan writes four files:
 
@@ -198,7 +231,7 @@ your organisation's policy before deploying this on corporate machines.**
 
 ## Fleet deployment ideas
 
-- Push with Intune, Jamf or Ansible: `pip install patchscout`, a config file
+- Push with Intune, Jamf or Ansible: the pip install above, a config file
   in `~/.patchscout/`, then `patchscout schedule install`.
 - Freeze to a single executable with PyInstaller
   (`pyinstaller -F -n patchscout src/patchscout/__main__.py`) for machines without Python.
@@ -220,7 +253,7 @@ your organisation's policy before deploying this on corporate machines.**
 ## Development
 
 ```bash
-git clone https://github.com/<you>/patchscout && cd patchscout
+git clone https://github.com/HarshDhussa1008/patchscout && cd patchscout
 python -m unittest discover -s tests -t . -v   # offline, no network needed
 PYTHONPATH=src python -m patchscout inventory
 ```
