@@ -142,6 +142,15 @@ class IdentityIndex:
                 n += 1
             return n
 
+        # Version-numbered packages (PostgreSQL.PostgreSQL.17, Oracle.JDK.21)
+        # only count when their version line matches the installed one;
+        # picking "PostgreSQL 9" for an installed 17 would be worse than nothing.
+        if installed:
+            numbered = [p for p in cands if re.search(r"\.\d+(\.\d+)?$", p)]
+            unmatched = [p for p in numbered if version_affinity(p) == 0]
+            cands = [p for p in cands if p not in unmatched]
+            if not cands:
+                return None
         # then the stable channel over Beta/Dev/EXE variants: fewest id segments, then shortest
         cands.sort(key=lambda p: (-version_affinity(p), p.count("."), len(p), p.lower()))
         return cands[0]
@@ -159,10 +168,12 @@ class IdentityIndex:
                 if pid:
                     return self._winget_identity(pid, "product-code")
             norm = normalize_name(app.name)
-            if norm in self._by_name:
-                pid = self._pick_winget(self._by_name[norm], app)
-                if pid:
-                    return self._winget_identity(pid, "display-name")
+            # "PostgreSQL 17", "PowerShell 7-x64", "AWS CLI v2": retry without a trailing major version
+            for key in dict.fromkeys([norm, re.sub(r"\s+v?\d+$", "", norm)]):
+                if key in self._by_name:
+                    pid = self._pick_winget(self._by_name[key], app)
+                    if pid:
+                        return self._winget_identity(pid, "display-name")
             return None
 
         if app.source == "macos-app":

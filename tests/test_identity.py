@@ -43,12 +43,18 @@ class ResolveTests(unittest.TestCase):
             ["Python.Python.3.12", "Python 3.12", "Python Software Foundation", "3.12.8", "", [], [], []],
             ["Oracle.JDK.17", "Java(TM) SE Development Kit 17", "Oracle Corporation", "17.0.12.0", "", [], [], []],
             ["Oracle.JDK.21", "Java(TM) SE Development Kit 21", "Oracle Corporation", "21.0.5.0", "", [], [], []],
+            ["PostgreSQL.PostgreSQL.16", "PostgreSQL 16", "PostgreSQL Global Development Group", "16.9", "", [], [], []],
+            ["PostgreSQL.PostgreSQL.17", "PostgreSQL 17", "PostgreSQL Global Development Group", "17.5", "", [], [], []],
         ], "casks": []}
         idx = IdentityIndex(data)
         app = App("Python 3.12.1 (64-bit)", "3.12.1150.0", "Python Software Foundation", "windows-registry", identifier="HKLM\\{X}")
         self.assertEqual(idx.resolve(app).id, "Python.Python.3.12")
         jdk = App("Java(TM) SE Development Kit 21.0.2 (64-bit)", "21.0.2.0", "Oracle Corporation", "windows-registry", identifier="HKLM\\{Y}")
         self.assertEqual(idx.resolve(jdk).id, "Oracle.JDK.21")
+        pg = App("PostgreSQL 17", "17.2", "", "windows-registry", identifier="HKLM\\PostgreSQL 17")
+        self.assertEqual(idx.resolve(pg).id, "PostgreSQL.PostgreSQL.17")
+        pg18 = App("PostgreSQL 18", "18.1", "", "windows-registry", identifier="HKLM\\PostgreSQL 18")
+        self.assertIsNone(idx.resolve(pg18))          # no 18 package: refuse rather than pick 16 or 17
 
     def test_publisher_must_agree(self):
         self.assertIsNone(self.idx.resolve(self.win("Notepad", "Totally Unrelated Ltd")))
