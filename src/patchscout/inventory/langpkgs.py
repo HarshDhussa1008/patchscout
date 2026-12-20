@@ -241,5 +241,5 @@ def collect(platform: str = sys.platform, env: Optional[Dict[str, str]] = None) 
         apps += python_packages(d)
     for root, nested in npm_roots(platform, env):
         apps += npm_packages(root, nested)
-    log.info("Found %d pip/npm packages", len(apps))
+    log.debug("Found %d pip/npm packages (before de-duplication)", len(apps))
     return apps

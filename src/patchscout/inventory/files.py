@@ -57,7 +57,8 @@ $out = foreach ($c in $found.Values) {
   if (-not $v) { continue }
   [pscustomobject]@{ Path = $c.Path; Running = $c.Running; Via = $c.Via;
     ProductName = $v.ProductName; ProductVersion = $v.ProductVersion; FileVersion = $v.FileVersion;
-    CompanyName = $v.CompanyName; FileDescription = $v.FileDescription }
+    CompanyName = $v.CompanyName; FileDescription = $v.FileDescription;
+    OriginalFilename = $v.OriginalFilename }
 }
 @($out) | ConvertTo-Json -Compress
 """
@@ -74,6 +75,17 @@ _OS_PRODUCT_RE = re.compile(r"windows.{0,3} operating system", re.I)
 
 # Shared components of products the inventory already lists (Windows SDK, Office).
 _SKIP_PARTS = ("\\windows kits\\", "\\common files\\microsoft shared\\")
+
+# Downloaded installers ("Claude Setup.exe", "OllamaSetup.exe",
+# "VSCodeUserSetup-x64-1.127.0.exe", "node-installer.exe") are not installed
+# software: what they install shows up in the inventory once run.
+_INSTALLER_RE = re.compile(r"setup|install(er)?\b|installer|bootstrap(per)?|web.?installer", re.I)
+
+
+def _is_installer(path: str, r: Dict[str, object]) -> bool:
+    if _INSTALLER_RE.search(ntpath.basename(path)):
+        return True
+    return any(_INSTALLER_RE.search(str(r.get(k) or "")) for k in ("FileDescription", "OriginalFilename"))
 
 
 def _norm_path(p: str) -> str:
@@ -145,7 +157,7 @@ def classify(records: Iterable[Dict[str, object]], apps: List[App],
     for r in records:
         raw = str(r.get("Path") or "")
         path = _norm_path(raw)
-        if not path or _under(path, dirs["system"]) or _HELPER_RE.search(path):
+        if not path or _under(path, dirs["system"]) or _HELPER_RE.search(path) or _is_installer(path, r):
             continue
         if _under(path, locations):
             continue

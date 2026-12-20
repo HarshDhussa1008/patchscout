@@ -66,6 +66,11 @@ class ClassifyTests(unittest.TestCase):
             rec(r"C:\TallyPrime\tally.exe", "Tally", "1.1.7.2.1", "Tally Solutions Pvt. Ltd."),
             # same product, other release line: a second, older copy worth reporting
             rec(r"C:\Users\me\Downloads\VSCode\Code.exe", "Visual Studio Code", "1.127.0", "Microsoft Corporation"),
+            # downloaded installers are not installed software
+            rec(r"C:\Users\me\Downloads\Claude Setup.exe", "Claude", "1.0.0.0", "Anthropic, PBC"),
+            rec(r"C:\Users\me\Downloads\OllamaSetup.exe", "Ollama", "0.24.0", "Ollama"),
+            rec(r"C:\Users\me\Downloads\VSCodeUserSetup-x64-1.127.0.exe", "Visual Studio Code", "1.127.0", "Microsoft Corporation"),
+            dict(rec(r"C:\Users\me\Downloads\tool.exe", "Tool", "2.0"), FileDescription="Tool Installer"),
             # same product and line: the installed copy
             rec(r"C:\Users\me\Desktop\Code.exe", "Visual Studio Code", "1.151.1", "Microsoft Corporation"),
             # a Microsoft tool that is not part of any listed app still counts
