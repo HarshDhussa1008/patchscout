@@ -168,7 +168,7 @@ def _walk(root: str, max_depth: int, deadline: float) -> Iterator[Tuple[str, Lis
     """(folder, entry names) for every folder under root, breadth first."""
     queue = [(root, 0)]
     while queue:
-        if time.monotonic() > deadline:
+        if time.monotonic() >= deadline:
             return
         folder, depth = queue.pop(0)
         try:
@@ -248,6 +248,8 @@ def scan_folders(roots: Iterable[Tuple[str, int]], apps: List[App], budget_secon
                     if not version or not _VERSION_RE.match(version):
                         break
                     host = host or _host(folder, apps, root)
+                    if host.lower().startswith(lib.lower()):
+                        break                    # the library's own install ("OpenSSL 3.6.5 (64-bit)"), already an app
                     # libssl + libcrypto in one folder are one OpenSSL
                     found.setdefault((lib, version, os.path.normcase(folder)), App(
                         name=lib, version=version, source="bundled", identifier=path, location=folder,

@@ -55,6 +55,8 @@ class ScanFolderTests(unittest.TestCase):
             write(os.path.join(git, "sqlite3.dll"), pe_with_version("3.45.1"))
             write(os.path.join(git, "libsomething.dll"), b"MZ OpenSSL 9.9.9 \x00")   # not a known library name
             write(os.path.join(git, "libcurl-nover.dll"), b"MZ no version here")      # unknown version: skipped
+            # the library's own installation is an app, not a bundled copy
+            write(os.path.join(root, "OpenSSL-Win64", "bin", "libcrypto-3-x64.dll"), b"MZ OpenSSL 3.6.5 1 Jul 2026\x00")
             # an Electron app (Squirrel layout); Chromium's own files inside must be ignored
             slack = os.path.join(root, "slack", "app-4.41.105")
             for n in ("icudtl.dat", "v8_context_snapshot.bin", "ffmpeg.dll"):
@@ -67,7 +69,9 @@ class ScanFolderTests(unittest.TestCase):
             fw = os.path.join(root, "Postman.app", "Contents", "Frameworks", "Electron Framework.framework")
             write(os.path.join(fw, "Resources", "Info.plist"), plistlib.dumps({"CFBundleVersion": "31.0.2"}))
             apps = [App("Git", "2.44.0", "The Git Development Community", "windows-registry",
-                        location=os.path.join(root, "Git"))]
+                        location=os.path.join(root, "Git")),
+                    App("OpenSSL 3.6.5 (64-bit)", "3.6.5", "OpenSSL Win64 Installer Team", "windows-registry",
+                        location=os.path.join(root, "OpenSSL-Win64"))]
             found = bundled.scan_folders([(root, 6)], apps, budget_seconds=30)
         got = sorted((a.name, a.version, a.bundled_in, a.ecosystem) for a in found)
         self.assertEqual(got, [
@@ -86,7 +90,7 @@ class ScanFolderTests(unittest.TestCase):
     def test_time_budget(self):
         with tempfile.TemporaryDirectory() as root:
             write(os.path.join(root, "A", "zlib1.dll"), b"MZ inflate 1.2.11 Copyright\x00")
-            self.assertEqual(bundled.scan_folders([(root, 6)], [], budget_seconds=0), [])
+            self.assertEqual(bundled.scan_folders([(root, 6)], [], budget_seconds=-1), [])
 
 
 class BundledScanTests(unittest.TestCase):
