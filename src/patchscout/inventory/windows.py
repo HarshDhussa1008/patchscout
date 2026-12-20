@@ -101,6 +101,7 @@ def collect(reader: Reader = _winreg_reader) -> List[App]:
 # is unavailable we fall back to the per-user AppModel repository in the registry.
 
 APPX_PS = (
+    "[Console]::OutputEncoding = [Text.Encoding]::UTF8; "
     "Get-AppxPackage | Select-Object Name,Version,Publisher,PackageFamilyName,"
     "PackageFullName,IsFramework,IsResourcePackage,NonRemovable,InstallLocation,"
     "@{n='SignatureKind';e={\"$($_.SignatureKind)\"}} | ConvertTo-Json -Compress"
@@ -211,7 +212,7 @@ def _appx_from_powershell(runner=None) -> Optional[List[Dict[str, object]]]:
     try:
         out = runner(
             ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", APPX_PS],
-            capture_output=True, text=True, timeout=90, creationflags=flags,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90, creationflags=flags,
         )
     except (OSError, subprocess.SubprocessError) as e:
         log.info("Get-AppxPackage unavailable: %s", e)

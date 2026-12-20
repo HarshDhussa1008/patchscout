@@ -33,11 +33,16 @@ class ClassifyTests(unittest.TestCase):
             rec(r"C:\Program Files\Acme\acme.exe", "Acme Agent", "5.1", running=True),                   # gap: no record
             rec(r"C:\Users\me\Desktop\mystery.exe", running=True),                                       # gap: no version info
             rec(r"C:\Users\me\Desktop\notrunning.exe"),                                                  # ignored
+            rec(r"C:\Program Files (x86)\Windows Kits\10\wpr.exe", "Microsoft\u00ae Windows\u00ae Operating System", "10.0", running=True),
+            rec(r"C:\Python\Scripts\patchscout.exe", running=True),                                    # ourselves
+            rec(r"C:\Tools\wsl\wsl.exe", "Windows Subsystem for Linux", "3.0.5.0"),
+            rec(r"C:\Tools\wsl\wslg.exe", "Windows Subsystem for Linux", "3.0.5"),                  # same app
             rec(r"C:\Program Files\WindowsApps\Claude_1.0_x64__abc\claude.exe", "Claude", "1.0", running=True),  # appx
         ]
         new, gaps = self.run_classify(records)
         self.assertEqual(sorted((a.name, a.version, a.source) for a in new),
-                         [("PuTTY suite", "0.81.0.0", "windows-file"), ("Visual Studio Code", "1.95.3", "windows-file")])
+                         [("PuTTY suite", "0.81.0.0", "windows-file"), ("Visual Studio Code", "1.95.3", "windows-file"),
+                          ("Windows Subsystem for Linux", "3.0.5.0", "windows-file")])
         self.assertEqual([(g["product"], g["reason"].split(",")[0]) for g in gaps],
                          [("Acme Agent", "under Program Files"), ("", "running")])
 

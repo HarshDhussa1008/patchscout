@@ -32,6 +32,7 @@ log = logging.getLogger(__name__)
 
 PS_SCRIPT = r"""
 $ErrorActionPreference = 'SilentlyContinue'
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
 $found = @{}
 function Add-Candidate($p, $how) {
   if (-not $p -or $p -notlike '*.exe') { return }
@@ -64,6 +65,10 @@ $out = foreach ($c in $found.Values) {
 _HELPER_RE = re.compile(
     r"(^|\\)(unins\d*|uninst(all)?\w*|update(r)?|setup|install(er)?|crashpad_handler|crashreporter"
     r"|squirrel|elevate|helper|notification_helper|maintenanceservice)\.exe$", re.I)
+
+
+# Files of Windows itself that live outside %WINDIR% (SDKs, WSL, drivers).
+_OS_PRODUCT_RE = re.compile(r"windows.{0,3} operating system", re.I)
 
 
 def _norm_path(p: str) -> str:
@@ -106,6 +111,8 @@ def classify(records: Iterable[Dict[str, object]], apps: List[App],
             return False
         return any(a == n or a.startswith(n + " ") or n.startswith(a + " ") for a in names)
 
+    # PatchScout's own launcher and interpreter
+    own = {"patchscout.exe", "patchscout-script.exe"}
     new_apps: Dict[Tuple[str, str], App] = {}
     gaps: Dict[str, Dict[str, str]] = {}
     for r in records:
@@ -115,7 +122,11 @@ def classify(records: Iterable[Dict[str, object]], apps: List[App],
             continue
         if _under(path, locations):
             continue
+        if ntpath.basename(path) in own:
+            continue
         product = str(r.get("ProductName") or r.get("FileDescription") or "").strip()
+        if _OS_PRODUCT_RE.search(product):
+            continue
         version = _clean_version(str(r.get("ProductVersion") or "")) or _clean_version(str(r.get("FileVersion") or ""))
         if product and explained_by_name(product):
             continue
@@ -129,7 +140,7 @@ def classify(records: Iterable[Dict[str, object]], apps: List[App],
             gaps.setdefault(path, {"path": raw, "product": product, "version": version,
                                    "reason": "under Program Files, no installer record"})
             continue
-        key = (product.lower(), version)
+        key = (product.lower(), re.sub(r"(\.0)+$", "", version))  # 3.0.5 and 3.0.5.0 are one app
         if key not in new_apps:
             new_apps[key] = App(
                 name=product,
@@ -149,7 +160,7 @@ def windows_file_records(runner=None) -> List[Dict[str, object]]:
     try:
         out = runner(
             ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", PS_SCRIPT],
-            capture_output=True, text=True, timeout=180,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
     except (OSError, subprocess.SubprocessError) as e:
