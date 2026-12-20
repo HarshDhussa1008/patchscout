@@ -59,7 +59,7 @@ class Identity:
     name: str            # canonical product name
     publisher: str = ""
     latest: str = ""     # latest version known to the index
-    method: str = ""     # product-code | bundle-id | app-name | display-name | brew
+    method: str = ""     # product-code | package-family | bundle-id | app-name | display-name | brew
 
 
 class IdentityIndex:
@@ -80,6 +80,10 @@ class IdentityIndex:
                 for k in {key, re.sub(r"\s+\d+$", "", key)}:
                     if k:
                         self._by_name.setdefault(k, []).append(pid)
+        # MSIX PackageFamilyName (lower-case) -> winget id
+        self._by_family: Dict[str, str] = {
+            k.lower(): v for k, v in (data.get("winget_family_names") or {}).items() if v in self.winget
+        }
         self.casks: Dict[str, list] = {}
         self._by_bundle: Dict[str, List[str]] = {}
         self._by_app: Dict[str, List[str]] = {}
@@ -166,9 +170,13 @@ class IdentityIndex:
         if app.source == "brew":
             return Identity("homebrew-formula", app.name, app.name, "", "", "brew")
 
-        if app.source == "windows-registry":
+        if app.source == "windows-appx":
+            pid = self._by_family.get(app.identifier.lower())
+            if pid:
+                return self._winget_identity(pid, "package-family")
+        if app.source in ("windows-registry", "windows-appx"):
             key = app.identifier.split("\\", 1)[-1].lower()
-            if key in self._by_code:
+            if app.source == "windows-registry" and key in self._by_code:
                 pid = self._pick_winget(self._by_code[key], App(app.name, app.version))  # code is strong: skip publisher gate
                 if pid:
                     return self._winget_identity(pid, "product-code")

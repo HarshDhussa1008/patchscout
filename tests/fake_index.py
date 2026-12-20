@@ -12,8 +12,10 @@ DATA = {
         ["Acme.WidgetStudio", "Widget Studio", "Acme Inc.", "3.0.0", "", [], [], []],
         ["Other.Notepad", "Notepad", "Other Corp", "1.0", "", [], [], []],
         ["Microsoft.VisualStudioCode", "Microsoft Visual Studio Code", "Microsoft Corporation", "1.96.2", "", [], [], []],
+        ["Anthropic.Claude", "Claude", "Anthropic", "19.28495.1", "", [], [], ["AnthropicClaude"]],
         ["Zoom.Zoom", "Zoom Workplace", "Zoom", "6.3.5.6065", "", [], [], ["ZoomUMX"]],
     ],
+    "winget_family_names": {"claude_pzs8sxrjxfjjc": "Anthropic.Claude"},
     "casks": [
         # token, name, latest, apps, bundle_ids
         ["slack", "Slack", "4.41.105", ["Slack"], ["com.tinyspeck.slackmacgap"]],

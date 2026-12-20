@@ -82,7 +82,7 @@ Each scan writes four files:
 
 | Platform | Inventory source | Vulnerabilities | Latest version |
 |---|---|---|---|
-| Windows | Registry Uninstall keys (HKLM 64/32-bit, HKCU) | NVD | Homebrew cask/formula, Repology |
+| Windows | Registry Uninstall keys (HKLM 64/32-bit, HKCU) and MSIX/Store packages (`Get-AppxPackage`) | NVD | Homebrew cask/formula, Repology |
 | macOS | `/Applications`, `~/Applications` (Info.plist), Homebrew | NVD | Homebrew, Repology |
 | Linux | dpkg / rpm, snap, flatpak | **OSV.dev** for distro packages (Debian, Ubuntu, Rocky, Alma); NVD for desktop apps | Homebrew, Repology |
 
@@ -172,6 +172,9 @@ data**, and it **refuses to guess** when it can't identify an app.
      (about 17,000 packages), whose manifests record the exact ProductCode,
      DisplayName and Publisher each installer writes. This is how
      `winget upgrade` recognises installed apps.
+   - Windows MSIX/Store packages (Claude, the new Teams, Windows Terminal):
+     the PackageFamilyName (`Claude_pzs8sxrjxfjjc`), which winget manifests
+     also record. Runtimes, frameworks and Windows' own inbox apps are skipped.
    - macOS: the bundle ID (`com.google.Chrome`), looked up among the bundle
      IDs that [Homebrew casks](https://formulae.brew.sh/cask/) (about 7,000) install.
 2. **Names as a fallback, with checks.** Names are normalised: versions,

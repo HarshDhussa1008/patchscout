@@ -26,6 +26,51 @@ class WindowsTests(unittest.TestCase):
         self.assertEqual(apps[1].identifier, "HKCU\\Zoom")
 
 
+    def test_appx_packages(self):
+        pkgs = [
+            {"Name": "Claude", "Version": "19.28495.1.0", "PackageFamilyName": "Claude_pzs8sxrjxfjjc",
+             "Publisher": "CN=Anthropic, PBC, O=Anthropic, PBC, L=San Francisco, S=California, C=US",
+             "SignatureKind": "Developer", "InstallLocation": "C:\\Program Files\\WindowsApps\\Claude"},
+            {"Name": "Claude", "Version": "19.28495.1.0", "PackageFamilyName": "Claude_pzs8sxrjxfjjc"},  # duplicate (other arch)
+            {"Name": "Microsoft.VCLibs.140.00", "PackageFamilyName": "x_8wekyb3d8bbwe", "IsFramework": True},
+            {"Name": "Microsoft.WindowsCalculator", "PackageFamilyName": "c_8wekyb3d8bbwe",
+             "Publisher": "CN=Microsoft Corporation, O=Microsoft Corporation", "SignatureKind": "Store"},
+            {"Name": "MSTeams", "Version": "24335.206.3315.4408", "PackageFamilyName": "MSTeams_8wekyb3d8bbwe",
+             "Publisher": "CN=Microsoft Corporation, O=Microsoft Corporation", "SignatureKind": "Store"},
+            {"Name": "Microsoft.Windows.ShellExperienceHost", "PackageFamilyName": "s_cw5n1h2txyewy", "SignatureKind": "System"},
+            {"Name": "SomeApp.Lang", "PackageFamilyName": "l_1", "IsResourcePackage": True},
+        ]
+        names = {"C:\\Program Files\\WindowsApps\\Claude": ("Claude", "Anthropic")}
+        apps = windows.appx_to_apps(pkgs, manifest_reader=lambda loc: names.get(loc, ("", "")))
+        self.assertEqual([(a.name, a.identifier) for a in apps],
+                         [("Claude", "Claude_pzs8sxrjxfjjc"), ("MSTeams", "MSTeams_8wekyb3d8bbwe")])
+        self.assertEqual(apps[0].source, "windows-appx")
+        self.assertEqual(apps[0].publisher, "Anthropic")
+        self.assertEqual(apps[1].publisher, "Microsoft Corporation")
+
+    def test_appx_powershell_and_registry_fallback(self):
+        import json as _json
+        import subprocess
+
+        rec = {"Name": "Claude", "Version": "1.2.0.0", "PackageFamilyName": "Claude_pzs8sxrjxfjjc", "SignatureKind": "Developer"}
+        ok = lambda *a, **k: subprocess.CompletedProcess(a, 0, _json.dumps(rec), "")
+        self.assertEqual(windows.collect_appx(reader=lambda h, p: [], runner=ok)[0].version, "1.2.0.0")
+
+        def broken(*a, **k):
+            raise FileNotFoundError("powershell.exe")
+
+        def reader(hive, path):
+            if path == windows.APPX_REPO:
+                yield "Claude_1.3.0.0_x64__pzs8sxrjxfjjc", {"PackageRootFolder": ""}
+                yield "Claude_1.3.0.0_neutral_split.scale-125_pzs8sxrjxfjjc", {}
+                yield "Microsoft.VCLibs.140.00_14.0_x64__8wekyb3d8bbwe", {}
+
+        apps = windows.collect_appx(reader=reader, runner=broken)
+        self.assertEqual([(a.name, a.version, a.identifier) for a in apps], [("Claude", "1.3.0.0", "Claude_pzs8sxrjxfjjc")])
+        self.assertEqual(windows.parse_full_name("bad"), {})
+        self.assertEqual(windows._publisher_display('CN="Foo, Inc.", O="Foo, Inc.", C=US'), "Foo, Inc.")
+
+
 class MacTests(unittest.TestCase):
     def test_read_bundle(self):
         with tempfile.TemporaryDirectory() as d:

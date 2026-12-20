@@ -56,6 +56,17 @@ def _load(path: str):
             return {}
 
 
+def _family_names(doc: dict):
+    """MSIX PackageFamilyNames ("Claude_pzs8sxrjxfjjc") from an installer manifest."""
+    names = set()
+    if doc.get("PackageFamilyName"):
+        names.add(str(doc["PackageFamilyName"]))
+    for inst in doc.get("Installers") or []:
+        if inst.get("PackageFamilyName"):
+            names.add(str(inst["PackageFamilyName"]))
+    return names
+
+
 def _arp_entries(doc: dict):
     """AppsAndFeaturesEntries + ProductCodes from an installer/singleton manifest."""
     entries, codes = [], set()
@@ -84,6 +95,7 @@ def build_winget(root: str):
         tree[pkg_dir][version] += [os.path.join(dirpath, f) for f in yamls]
 
     out = []
+    family_names = {}
     for pkg_dir, versions in tree.items():
         order = sorted(versions, key=cmp_to_key(compare), reverse=True)
         pkg_id = name = publisher = ""
@@ -91,6 +103,7 @@ def build_winget(root: str):
         latest_dv = ""
         display_names, display_pubs, codes = set(), set(), set()
         fallback_name = fallback_pub = ""
+        pfns = set()
         for i, v in enumerate(order[:VERSIONS_PER_PACKAGE]):
             for path in versions[v]:
                 doc = _load(path)
@@ -106,6 +119,8 @@ def build_winget(root: str):
                     continue
                 entries, c = _arp_entries(doc)
                 codes |= c
+                for fam in _family_names(doc):
+                    pfns.add(fam)
                 for e in entries:
                     if e.get("DisplayName"):
                         display_names.add(str(e["DisplayName"]))
@@ -115,6 +130,9 @@ def build_winget(root: str):
                         latest_dv = str(e["DisplayVersion"])
         if not name:
             name, publisher = fallback_name, fallback_pub
+        if pkg_id and name:
+            for fam in pfns:
+                family_names.setdefault(fam.lower(), pkg_id)
         if not pkg_id or not name:
             continue
         out.append([
@@ -123,7 +141,7 @@ def build_winget(root: str):
             sorted(codes, key=str.lower),
         ])
     out.sort(key=lambda r: r[0].lower())
-    return out
+    return out, dict(sorted(family_names.items()))
 
 
 def build_casks(path: str):
@@ -181,14 +199,18 @@ def main():
         "winget_fields": ["id", "name", "publisher", "latest", "latest_display_version",
                           "display_names", "display_publishers", "product_codes"],
         "cask_fields": ["token", "name", "latest", "apps", "bundle_ids"],
-        "winget": build_winget(args.winget) if args.winget else [],
+        "winget": [],
+        # separate key so older agents, which unpack winget rows by position, keep working
+        "winget_family_names": {},
         "casks": build_casks(args.casks) if args.casks else [],
     }
+    if args.winget:
+        index["winget"], index["winget_family_names"] = build_winget(args.winget)
     raw = json.dumps(index, separators=(",", ":"), ensure_ascii=False).encode()
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     with gzip.open(args.out, "wb", compresslevel=9) as fh:
         fh.write(raw)
-    print(f"winget packages: {len(index['winget'])}, casks: {len(index['casks'])}, "
+    print(f"winget packages: {len(index['winget'])} ({len(index['winget_family_names'])} MSIX family names), casks: {len(index['casks'])}, "
           f"{len(raw)/1e6:.1f} MB raw, {os.path.getsize(args.out)/1e6:.2f} MB gzipped -> {args.out}")
 
 

@@ -21,7 +21,7 @@ class App:
     name: str
     version: str
     publisher: str = ""
-    source: str = ""            # windows-registry, macos-app, dpkg, rpm, snap, flatpak, brew, brew-cask
+    source: str = ""            # windows-registry, windows-appx, macos-app, dpkg, rpm, snap, flatpak, brew, brew-cask
     identifier: str = ""        # bundle id / package name / registry key
     location: str = ""
     os_package: bool = False    # managed by the Linux distro's package manager

@@ -95,6 +95,16 @@ class LoadTests(unittest.TestCase):
         self.assertGreater(len(idx.casks), 1000)
         self.assertEqual(idx.resolve(App("Google Chrome", "1", "Google LLC", "windows-registry", identifier="HKLM\\x")).id, "Google.Chrome")
 
+    def test_appx_package_family(self):
+        idx = fake_index()
+        claude = App("Claude", "19.28495.1.0", "Anthropic, PBC", "windows-appx", identifier="Claude_pzs8sxrjxfjjc")
+        ident = idx.resolve(claude)
+        self.assertEqual((ident.id, ident.method, ident.latest), ("Anthropic.Claude", "package-family", "19.28495.1"))
+        # unknown family: fall back to the display name, never to product codes
+        other = App("Widget Studio", "3.0.0.0", "Acme Inc.", "windows-appx", identifier="WidgetStudio_abc123")
+        self.assertEqual(idx.resolve(other).method, "display-name")
+        self.assertIsNone(idx.resolve(App("Meeting App", "1", "", "windows-appx", identifier="ZoomUMX")))
+
     def test_catalog_casks_exist(self):
         idx = IdentityIndex.load(BUNDLED_INDEX)
         missing = [e.cask for e in catalog.CATALOG if e.cask and e.cask not in idx.casks]
