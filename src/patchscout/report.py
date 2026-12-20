@@ -115,9 +115,13 @@ def summarize(result: ScanResult, min_severity: str = "LOW", top_n: int = 15) ->
 
     counts = {s: 0 for s in SEVERITY_ORDER}
     unique_ids, kev_ids = set(), set()
-    risky, risky_pkgs = [], []
+    risky, risky_pkgs, risky_bundled = [], [], []
     libs: Dict[tuple, List[AppFinding]] = {}
+    inside: Dict[str, List[AppFinding]] = {}
     for f in result.findings:
+        if f.app.bundled_in:
+            inside.setdefault(f.app.name.lower(), []).append(f)
+            continue
         if f.app.ecosystem:
             libs.setdefault((f.app.ecosystem, f.app.name.lower()), []).append(f)
             continue
@@ -136,7 +140,23 @@ def summarize(result: ScanResult, min_severity: str = "LOW", top_n: int = 15) ->
         latest = max(fixes, key=cmp_to_key(compare)) if fixes else ""
         where = where_label(" | ".join(f.app.location for f in group if f.app.location))
         risky_pkgs.append(_vuln_row(f"{group[0].app.name} ({eco})", versions, group, vulns, latest, where))
-    for row in risky + risky_pkgs:
+    # libraries inside apps: one row per library, listing the apps that ship it
+    for _, group in inside.items():
+        group = [f for f in group if _visible(f, min_severity)]
+        if not group:
+            continue
+        vulns = list({v.id: v for f in group for v in _visible(f, min_severity)}.values())
+        group.sort(key=cmp_to_key(lambda x, y: compare(x.app.version, y.app.version)))
+        versions = ", ".join(dict.fromkeys(
+            f.app.version + (f" ({f.app.binaries[0]})" if f.app.binaries else "") for f in group))
+        fixes = [f.latest.latest_version for f in group if f.latest]
+        latest = max(fixes, key=cmp_to_key(compare)) if fixes else ""
+        hosts = list(dict.fromkeys(f"{f.app.bundled_in} {f.app.version}" if len({g.app.version for g in group}) > 1
+                                   else f.app.bundled_in for f in group))
+        where = ", ".join(hosts[:4]) + (f" +{len(hosts) - 4} more" if len(hosts) > 4 else "")
+        name = "Electron" if group[0].app.name == "electron" else group[0].app.name
+        risky_bundled.append(_vuln_row(name, versions, group, vulns, latest, where))
+    for row in risky + risky_pkgs + risky_bundled:
         for sev, n in row["counts"].items():
             counts[sev] += n
     for f in result.findings:
@@ -147,6 +167,7 @@ def summarize(result: ScanResult, min_severity: str = "LOW", top_n: int = 15) ->
     order = lambda r: (not r["known_exploited"], severity_rank(r["worst"]), -r["total"], r["name"].lower())
     risky.sort(key=order)
     risky_pkgs.sort(key=order)
+    risky_bundled.sort(key=order)
 
     outdated = sorted(
         (
@@ -159,11 +180,12 @@ def summarize(result: ScanResult, min_severity: str = "LOW", top_n: int = 15) ->
                 "confidence": f.match_confidence or ("catalog" if f.latest else ""),
             }
             for f in result.findings
-            if f.outdated and f.latest and not f.app.ecosystem  # packages: the fix shows in their own table
+            if f.outdated and f.latest and not f.app.ecosystem and not f.app.bundled_in  # libraries: own tables
         ),
         key=lambda r: r["name"].lower(),
     )
-    unassessed = [f for f in result.findings if not f.app.os_package and not f.app.ecosystem and not f.assessed]
+    unassessed = [f for f in result.findings
+                  if not f.app.os_package and not f.app.ecosystem and not f.app.bundled_in and not f.assessed]
     not_assessed = _unique_names(f.app.name for f in unassessed if not f.identity_id)
     no_cve_product = _unique_names(f.app.name for f in unassessed if f.identity_id)
     identified = sum(1 for f in result.findings if f.identity_id)
@@ -171,7 +193,10 @@ def summarize(result: ScanResult, min_severity: str = "LOW", top_n: int = 15) ->
         "host": result.host.hostname,
         "os": f"{result.host.os_name} {result.host.os_version}".strip(),
         "generated": result.finished_at,
-        "apps_scanned": sum(1 for f in result.findings if not f.app.ecosystem),
+        "apps_scanned": sum(1 for f in result.findings if not f.app.ecosystem and not f.app.bundled_in),
+        "bundled_scanned": sum(len(g) for g in inside.values()),
+        "bundled_with_vulns": len(risky_bundled),
+        "risky_bundled": risky_bundled[:top_n],
         "packages_scanned": len(libs),
         "apps_with_vulns": len(risky),
         "packages_with_vulns": len(risky_pkgs),
@@ -198,14 +223,16 @@ def summarize(result: ScanResult, min_severity: str = "LOW", top_n: int = 15) ->
 
 
 def has_findings(summary: Dict[str, Any]) -> bool:
-    return bool(summary["apps_with_vulns"] or summary["outdated_count"] or summary.get("packages_with_vulns"))
+    return bool(summary["apps_with_vulns"] or summary["outdated_count"] or summary.get("packages_with_vulns")
+                or summary.get("bundled_with_vulns"))
 
 
 def headline(s: Dict[str, Any]) -> str:
     c = s["severity_counts"]
     return (
         f"{s['host']}: {s['apps_with_vulns']} vulnerable apps"
-        + (f" and {s['packages_with_vulns']} vulnerable pip/npm packages" if s.get("packages_with_vulns") else "")
+        + (f", {s['packages_with_vulns']} vulnerable pip/npm packages" if s.get("packages_with_vulns") else "")
+        + (f", {s['bundled_with_vulns']} vulnerable libraries inside apps" if s.get("bundled_with_vulns") else "")
         + f" ({c['CRITICAL']} critical, {c['HIGH']} high, {s['known_exploited']} actively exploited), "
         f"{s['outdated_count']} outdated apps, {s['apps_scanned']} apps"
         + (f" and {s['packages_scanned']} packages" if s.get("packages_scanned") else "") + " scanned"
@@ -271,6 +298,23 @@ def to_markdown(s: Dict[str, Any]) -> str:
                 f"{k['CRITICAL']}/{k['HIGH']}/{k['MEDIUM']}/{k['LOW']} | {_md(r['where'])} | {ids} |"
             )
         out.append("")
+    if s.get("risky_bundled"):
+        out += [
+            f"## Vulnerable libraries inside apps ({len(s['risky_bundled'])} of {s['bundled_with_vulns']})",
+            "",
+            "Apps ship their own copies of these; updating Windows or the browser does not fix them. Update the app.",
+            "",
+            "| Library | Version | Fixed in | C/H/M/L | Inside | Top CVEs |",
+            "|---|---|---|---|---|---|",
+        ]
+        for r in s["risky_bundled"]:
+            k = r["counts"]
+            ids = ", ".join(f"[{v['id']}]({v['url']})" for v in r["top_vulns"])
+            out.append(
+                f"| {_md(r['name'])} | {_md(r['version'])} | {_md(r['latest'] or '?')} | "
+                f"{k['CRITICAL']}/{k['HIGH']}/{k['MEDIUM']}/{k['LOW']} | {_md(r['where'])} | {ids} |"
+            )
+        out.append("")
     if s["outdated_apps"]:
         out += [
             f"## Outdated applications ({len(s['outdated_apps'])} of {s['outdated_count']})",
@@ -326,6 +370,7 @@ def to_html(s: Dict[str, Any]) -> str:
         tile("Apps scanned", s["apps_scanned"]),
         tile("Vulnerable apps", s["apps_with_vulns"]),
         tile("Vulnerable packages", s.get("packages_with_vulns", 0)),
+        tile("Vulnerable libraries in apps", s.get("bundled_with_vulns", 0)),
         tile("Critical", c["CRITICAL"], SEV_COLORS["CRITICAL"]),
         tile("High", c["HIGH"], SEV_COLORS["HIGH"]),
         tile("Medium", c["MEDIUM"], SEV_COLORS["MEDIUM"]),
@@ -357,6 +402,21 @@ def to_html(s: Dict[str, Any]) -> str:
                      f'<th {th}>Package</th><th {th}>Installed</th><th {th}>Fixed in</th>'
                      f'<th {th}>C/H/M/L</th><th {th}>Where</th><th {th}>Top advisories</th></tr>')
         for r in s["risky_packages"]:
+            k = r["counts"]
+            ids = "<br>".join(f'<a href="{e(v["url"])}">{e(v["id"])}</a>' for v in r["top_vulns"])
+            parts.append(
+                f'<tr><td {td}><b>{e(r["name"])}</b></td><td {td}>{e(r["version"])}</td><td {td}>{e(r["latest"] or "?")}</td>'
+                f'<td {td}>{k["CRITICAL"]}/{k["HIGH"]}/{k["MEDIUM"]}/{k["LOW"]}</td><td {td}>{e(r["where"])}</td><td {td}>{ids}</td></tr>'
+            )
+        parts.append("</table>")
+    if s.get("risky_bundled"):
+        parts.append(f'<h3>Vulnerable libraries inside apps ({len(s["risky_bundled"])} of {s["bundled_with_vulns"]})</h3>'
+                     '<p style="font-size:13px">Apps ship their own copies of these; updating Windows or the browser '
+                     'does not fix them. Update the app.</p>')
+        parts.append(f'<table style="border-collapse:collapse;font-size:13px;width:100%"><tr>'
+                     f'<th {th}>Library</th><th {th}>Version</th><th {th}>Fixed in</th>'
+                     f'<th {th}>C/H/M/L</th><th {th}>Inside</th><th {th}>Top CVEs</th></tr>')
+        for r in s["risky_bundled"]:
             k = r["counts"]
             ids = "<br>".join(f'<a href="{e(v["url"])}">{e(v["id"])}</a>' for v in r["top_vulns"])
             parts.append(
@@ -410,6 +470,8 @@ def to_teams_card(s: Dict[str, Any], max_rows: int = 10) -> Dict[str, Any]:
         {"type": "FactSet", "facts": [
             {"title": "Apps scanned", "value": str(s["apps_scanned"])},
             {"title": "Vulnerable apps", "value": str(s["apps_with_vulns"])},
+            *([{"title": "Vulnerable libraries inside apps", "value": f"{s['bundled_with_vulns']} of {s['bundled_scanned']}"}]
+              if s.get("bundled_scanned") else []),
             *([{"title": "Vulnerable pip/npm packages", "value": f"{s['packages_with_vulns']} of {s['packages_scanned']}"}]
               if s.get("packages_scanned") else []),
             {"title": "Critical / High", "value": f"{c['CRITICAL']} / {c['HIGH']}"},
@@ -436,6 +498,11 @@ def to_teams_card(s: Dict[str, Any], max_rows: int = 10) -> Dict[str, Any]:
         more = s["packages_with_vulns"] - len(lines)
         if more > 0:
             lines.append(f"- … and {more} more")
+        body.append({"type": "TextBlock", "wrap": True, "text": "\n".join(lines)})
+    if s.get("risky_bundled"):
+        body.append({"type": "TextBlock", "weight": "Bolder", "text": "Vulnerable libraries inside apps", "spacing": "Medium"})
+        lines = [f"- **{r['name']}** {r['version']} → {r['latest'] or '?'} (inside {r['where']})"
+                 for r in s["risky_bundled"][:max_rows]]
         body.append({"type": "TextBlock", "wrap": True, "text": "\n".join(lines)})
     if s["outdated_apps"]:
         body.append({"type": "TextBlock", "weight": "Bolder", "text": "Updates available", "spacing": "Medium"})

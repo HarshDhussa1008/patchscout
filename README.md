@@ -88,12 +88,36 @@ Each scan writes four files:
 
 | All | **pip and npm packages** installed outside projects: every Python install's site-packages (python.org, install manager, Store, `--user`, pipx, uv tools, conda, Homebrew), and global `node_modules` (npm -g, nvm, fnm, Homebrew, Node's own folder) with the dependencies each tool ships | **OSV.dev** (exact per-package data from GitHub advisories and PyPA) | The release that fixes the advisories found |
 
+| All | **Libraries bundled inside apps**: Electron (with its Chromium version) in apps such as Slack, Discord, Postman or VS Code; OpenSSL, curl, zlib, SQLite, libpng, expat and libxml2 copies in app folders | OSV.dev for Electron; NVD for the native libraries | The release that fixes the CVEs found |
+
 CVEs that CISA lists as **Known Exploited** are flagged and sorted to the top.
 Libraries get their own report section, one row per library however many
 environments carry a copy, with the versions affected, the release that fixes
 them, and where they live (for example `Python 3.11 (user), uv tool litellm`).
 `patchscout inventory` prints only their count; add `--packages` to list them.
 Turn this off with `language_packages = false` under `[inventory]`.
+
+### Libraries inside apps
+
+Apps often ship their own copy of a library, and a Windows, macOS or browser
+update does not fix it: only updating the app does. PatchScout searches
+application folders (Program Files, per-user app folders, Store app folders,
+`/Applications`, `/opt`) for:
+
+- **Electron apps.** The Electron and Chromium versions are read from the
+  app's main program ("Electron/33.2.0", "Chrome/130.0.6723.118") or, on
+  macOS, from Electron Framework. Electron's own advisories come from OSV.
+- **Native libraries**, recognised by file name: OpenSSL, curl, zlib, SQLite,
+  libpng, expat and libxml2. The version is the text the library embeds
+  ("OpenSSL 3.0.13 30 Jan 2024", "libcurl/8.5.0") or, on Windows, its
+  version resource. CVEs come from NVD, evaluated against that version.
+
+Each library gets one row in the report, with the apps that ship it, for
+example `OpenSSL 3.0.13 · inside Git, Python 3.11.9`. Libraries the operating
+system's package manager owns are left to the OS scan. The search stops after
+`bundled_time_budget` seconds (default 120); turn it off with
+`bundled_libraries = false` under `[inventory]`. Static copies compiled into
+a program, and libraries whose build carries no version text, are not found.
 
 ### Coverage check (Windows)
 
@@ -253,7 +277,7 @@ from a short list you can fix once, by adding it to the catalog.
   are cached in `~/.patchscout/cache.sqlite3`: CVEs for 1 day, CPE matches for 30 days.
 - **Not covered yet:** browser extensions, OS-level patches (Windows KBs,
   macOS updates), project virtualenvs and `node_modules` inside source trees,
-  libraries bundled inside apps (OpenSSL, Electron), JARs, Scoop/Chocolatey, and other
+  libraries compiled into a program, JARs, Scoop/Chocolatey, and other
   users' per-user installs. The coverage check (Windows only for now) lists
   running programs that none of the collectors explain.
 
@@ -281,7 +305,8 @@ your organisation's policy before deploying this on corporate machines.**
 - [x] Inventory: Microsoft Store (MSIX/Appx) apps
 - [x] Portable apps and coverage gaps from running programs and shortcuts (Windows)
 - [x] pip and npm packages (global and per-user) checked with OSV
-- [ ] Libraries bundled inside apps (OpenSSL, libcurl, Electron/Chromium), JARs
+- [x] Libraries bundled inside apps (Electron, OpenSSL, curl, zlib, SQLite, libpng, expat, libxml2)
+- [ ] Java runtimes and JARs inside apps; CEF/Chromium (non-Electron) apps
 - [ ] Optional deep scan: project virtualenvs and node_modules
 - [ ] Inventory: Scoop, Chocolatey, Mac App Store; coverage check on macOS/Linux
 - [ ] Windows and macOS OS update level

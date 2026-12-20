@@ -27,6 +27,8 @@ DEFAULTS: Dict[str, Any] = {
         "include_os_packages": True,   # dpkg/rpm on Linux
         "include_system_apps": False,  # /System/Applications on macOS
         "language_packages": True,     # pip and npm packages installed outside projects
+        "bundled_libraries": True,     # OpenSSL, curl, zlib, SQLite, ... and Electron inside app folders
+        "bundled_time_budget": 120,    # seconds the bundled-library search may take
         "file_scan": True,             # Windows: portable apps + coverage gaps from running programs/shortcuts
         "exclude": [                   # case-insensitive regexes on the app name
             r"^Microsoft Visual C\+\+ .*Redistributable",

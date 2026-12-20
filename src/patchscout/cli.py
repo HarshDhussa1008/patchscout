@@ -73,7 +73,8 @@ def cmd_inventory(args, cfg) -> int:
     inv = cfg["inventory"]
     gaps: list = []
     apps = apply_excludes(collect(inv["include_os_packages"], inv["include_system_apps"],
-                                  inv.get("file_scan", True), gaps, inv.get("language_packages", True)),
+                                  inv.get("file_scan", True), gaps, inv.get("language_packages", True),
+                                  inv.get("bundled_libraries", True), float(inv.get("bundled_time_budget", 120))),
                           inv["exclude"])
     if args.json:
         from dataclasses import asdict
@@ -82,12 +83,18 @@ def cmd_inventory(args, cfg) -> int:
         if gaps:
             print(f"{len(gaps)} coverage gaps (run without --json to list them)", file=sys.stderr)
     else:
-        libs = [a for a in apps if a.ecosystem]
+        libs = [a for a in apps if a.ecosystem and not a.bundled_in]
+        inside = [a for a in apps if a.bundled_in]
         if not args.packages:
-            apps = [a for a in apps if not a.ecosystem]
+            apps = [a for a in apps if not a.ecosystem and not a.bundled_in]
         width = min(60, max((len(a.name) for a in apps), default=10))
         for a in apps:
-            where = f"  {a.identifier}" if a.source == "windows-file" else (f"  {a.location}" if a.ecosystem else "")
+            if a.bundled_in:
+                where = f"  inside {a.bundled_in}: {a.identifier}"
+            elif a.source == "windows-file":
+                where = f"  {a.identifier}"
+            else:
+                where = f"  {a.location}" if a.ecosystem else ""
             print(f"{a.name[:width]:<{width}}  {a.version:<24}  {a.source}{where}")
         print(f"\n{len(apps)} applications/packages")
         if libs and not args.packages:
@@ -96,6 +103,9 @@ def cmd_inventory(args, cfg) -> int:
                 per[a.ecosystem] = per.get(a.ecosystem, 0) + 1
             print("Language packages: " + ", ".join(f"{n} {eco}" for eco, n in sorted(per.items()))
                   + " (list them with --packages)")
+        if inside and not args.packages:
+            names = sorted({("Electron" if a.name == "electron" else a.name) for a in inside})
+            print(f"Libraries bundled inside apps: {len(inside)} ({', '.join(names)}; list them with --packages)")
         if gaps:
             print(f"\nCoverage gaps: {len(gaps)} programs not explained by any installer record")
             for g in gaps:
@@ -218,7 +228,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("inventory", help="list installed applications (no network)")
     s.add_argument("--json", action="store_true")
-    s.add_argument("--packages", action="store_true", help="also list pip/npm packages")
+    s.add_argument("--packages", action="store_true", help="also list pip/npm packages and libraries bundled inside apps")
     s.set_defaults(func=cmd_inventory)
 
     s = sub.add_parser("scan", help="inventory + vulnerabilities + latest versions, write reports")

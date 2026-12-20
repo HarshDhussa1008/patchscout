@@ -42,7 +42,8 @@ def host_info(include_hostname: bool = True, include_username: bool = False) -> 
 
 def collect(include_os_packages: bool = True, include_system_apps: bool = False,
             file_scan: bool = True, coverage: Optional[List[Dict[str, str]]] = None,
-            language_packages: bool = True) -> List[App]:
+            language_packages: bool = True, bundled_libraries: bool = True,
+            bundled_budget: float = 120) -> List[App]:
     """Collect installed apps. On Windows, file_scan adds portable apps found on
     disk; programs that still can't be explained are appended to `coverage`."""
     if sys.platform.startswith("win"):
@@ -71,6 +72,15 @@ def collect(include_os_packages: bool = True, include_system_apps: bool = False,
             import logging
 
             logging.getLogger(__name__).warning("pip/npm inventory failed: %s", e)
+    if bundled_libraries:
+        from patchscout.inventory import bundled
+
+        try:
+            apps += bundled.collect(apps, bundled_budget)
+        except Exception as e:  # never lose the app inventory over this
+            import logging
+
+            logging.getLogger(__name__).warning("bundled-library scan failed: %s", e)
     return group_os_packages(dedupe(apps))
 
 
@@ -79,7 +89,7 @@ def dedupe(apps: Iterable[App]) -> List[App]:
     for a in apps:
         if not a.name or not a.name.strip():
             continue
-        k = (a.name.strip().lower(), a.version.strip(), a.ecosystem)
+        k = (a.name.strip().lower(), a.version.strip(), a.ecosystem, a.bundled_in)
         if k not in seen:
             seen[k] = a
         elif a.ecosystem and a.location and a.location not in seen[k].location.split(" | "):

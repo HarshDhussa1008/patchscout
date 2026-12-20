@@ -15,6 +15,7 @@ from patchscout import version as ver
 from patchscout.http import Cache, HttpClient
 from patchscout.inventory import apply_excludes, collect, host_info
 from patchscout.models import App, AppFinding, Release, ScanResult
+from patchscout.inventory.bundled import CPE_BY_NAME
 from patchscout.sources.nvd import NvdSource
 from patchscout.sources.osv import OsvSource, ecosystem_from_os_release
 from patchscout.sources.releases import ReleaseSource
@@ -44,7 +45,8 @@ def scan(
     if apps is None:
         say("Collecting installed applications...")
         apps = collect(inv["include_os_packages"], inv["include_system_apps"],
-                       inv.get("file_scan", True), coverage, inv.get("language_packages", True))
+                       inv.get("file_scan", True), coverage, inv.get("language_packages", True),
+                       inv.get("bundled_libraries", True), float(inv.get("bundled_time_budget", 120)))
     apps = apply_excludes(apps, inv.get("exclude", []))
     say(f"Found {len(apps)} applications/packages")
 
@@ -109,6 +111,9 @@ def scan(
         for a in apps:
             if a.os_package or a.ecosystem:
                 continue
+            if a.source == "bundled":   # a library inside an app: its NVD product is known
+                targets.append((a, None, catalog.CatalogEntry("", CPE_BY_NAME.get(a.name, "-"))))
+                continue
             ident = index.resolve(a) if index else None
             targets.append((a, ident, catalog.lookup(a, ident)))
         if src["max_apps"]:
@@ -162,7 +167,7 @@ def scan(
                         f.assessed = False
                 except Exception as e:
                     f.errors.append(f"nvd: {e}")
-            if rel:
+            if rel and app.source != "bundled":   # libraries: the NVD fixed version below
                 try:
                     if ident and ident.latest:
                         url = (f"https://winstall.app/apps/{ident.id}" if ident.source == "winget"
