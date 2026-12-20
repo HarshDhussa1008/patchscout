@@ -1,16 +1,20 @@
-"""OSV.dev for Linux distribution packages (Debian, Ubuntu, Rocky, AlmaLinux).
+"""OSV.dev for Linux distribution packages (Debian, Ubuntu, Rocky, AlmaLinux)
+and language packages (PyPI, npm).
 
-OSV knows exactly which distro package versions fix which advisory, so for
-OS packages it is far more precise than CPE matching.
+OSV knows exactly which package versions fix which advisory, so for these
+packages it is far more precise than CPE matching.
 """
 
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
+from functools import cmp_to_key
 from typing import Dict, List, Optional, Tuple
 
 from patchscout.http import HttpClient
 from patchscout.models import App, Vuln
+from patchscout.version import compare
 
 BATCH_URL = "https://api.osv.dev/v1/querybatch"
 VULN_URL = "https://api.osv.dev/v1/vulns/{}"
@@ -108,6 +112,7 @@ class OsvSource:
         self.http = http
         self.ecosystem = ecosystem
         self.detail_limit = detail_limit
+        self._fixed: Dict[str, List[Tuple[str, str]]] = {}   # vuln id -> [(package, fixed version)]
 
     def query(self, apps: List[App]) -> Dict[str, List[Vuln]]:
         """Return {app.key: [Vuln]} for the given OS packages."""
@@ -138,7 +143,21 @@ class OsvSource:
                 details[vuln.id] = vuln
         for vid in unique[self.detail_limit :]:
             details[vid] = Vuln(id=vid, url=f"https://osv.dev/vulnerability/{vid}", source="osv")
-        return {key: [details[v] for v in ids] for key, ids in ids_by_app.items()}
+        out: Dict[str, List[Vuln]] = {}
+        by_key = {a.key: a for a in apps}
+        for key, ids in ids_by_app.items():
+            app = by_key[key]
+            vulns = [details[v] for v in ids]
+            if app.ecosystem:  # language packages: say which release fixes each advisory
+                vulns = [replace(v, newer_version=self.fixed_version(v.id, app)) for v in vulns]
+            out[key] = vulns
+        return out
+
+    def fixed_version(self, vid: str, app: App) -> str:
+        """Lowest version that fixes `vid` and is newer than the installed one."""
+        name = (app.source_package or app.name).lower()
+        cands = [f for pkg, f in self._fixed.get(vid, []) if pkg == name and compare(f, app.version) > 0]
+        return min(cands, key=cmp_to_key(compare)) if cands else ""
 
     def _detail(self, vid: str) -> Vuln:
         try:
@@ -147,6 +166,14 @@ class OsvSource:
             d = {}
         aliases = d.get("aliases", []) or []
         severity, score = severity_of(d)
+        fixed = []
+        for aff in d.get("affected", []) or []:
+            pkg = str((aff.get("package") or {}).get("name") or "").lower()
+            for rng in aff.get("ranges", []) or []:
+                for ev in rng.get("events", []) or []:
+                    if ev.get("fixed"):
+                        fixed.append((pkg, str(ev["fixed"])))
+        self._fixed[vid] = fixed
         return Vuln(
             id=vid,
             severity=severity,

@@ -86,7 +86,12 @@ Each scan writes four files:
 | macOS | `/Applications`, `~/Applications` (Info.plist), Homebrew | NVD | Homebrew, Repology |
 | Linux | dpkg / rpm, snap, flatpak | **OSV.dev** for distro packages (Debian, Ubuntu, Rocky, Alma); NVD for desktop apps | Homebrew, Repology |
 
+| All | **pip and npm packages** installed outside projects: every Python install's site-packages (python.org, install manager, Store, `--user`, pipx, uv tools, conda, Homebrew), and global `node_modules` (npm -g, nvm, fnm, Homebrew, Node's own folder) with the dependencies each tool ships | **OSV.dev** (exact per-package data from GitHub advisories and PyPA) | The release that fixes the advisories found |
+
 CVEs that CISA lists as **Known Exploited** are flagged and sorted to the top.
+Libraries are shown with their ecosystem, for example `urllib3 (PyPI)`.
+`patchscout inventory` prints only their count; add `--packages` to list them.
+Turn this off with `language_packages = false` under `[inventory]`.
 
 ### Coverage check (Windows)
 
@@ -245,7 +250,8 @@ from a short list you can fix once, by adding it to the catalog.
 - **First scans are slow without an NVD key** (about 6 s per request). Results
   are cached in `~/.patchscout/cache.sqlite3`: CVEs for 1 day, CPE matches for 30 days.
 - **Not covered yet:** browser extensions, OS-level patches (Windows KBs,
-  macOS updates), language packages (pip, npm), Scoop/Chocolatey, and other
+  macOS updates), project virtualenvs and `node_modules` inside source trees,
+  libraries bundled inside apps (OpenSSL, Electron), JARs, Scoop/Chocolatey, and other
   users' per-user installs. The coverage check (Windows only for now) lists
   running programs that none of the collectors explain.
 
@@ -272,6 +278,9 @@ your organisation's policy before deploying this on corporate machines.**
 - [x] Identity resolution through winget ProductCodes and Homebrew bundle IDs
 - [x] Inventory: Microsoft Store (MSIX/Appx) apps
 - [x] Portable apps and coverage gaps from running programs and shortcuts (Windows)
+- [x] pip and npm packages (global and per-user) checked with OSV
+- [ ] Libraries bundled inside apps (OpenSSL, libcurl, Electron/Chromium), JARs
+- [ ] Optional deep scan: project virtualenvs and node_modules
 - [ ] Inventory: Scoop, Chocolatey, Mac App Store; coverage check on macOS/Linux
 - [ ] Windows and macOS OS update level
 - [ ] Read the signer from the executable (Authenticode)

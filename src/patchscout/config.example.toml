@@ -16,6 +16,7 @@ workers = 4
 [inventory]
 include_os_packages = true    # dpkg/rpm on Linux
 include_system_apps = false   # /System/Applications on macOS
+language_packages = true      # pip and npm packages installed outside projects
 file_scan = true              # Windows: find portable apps and list coverage gaps
 # exclude = ['^Microsoft Visual C\+\+ .*Redistributable', 'Language Pack']   # replaces the defaults
 

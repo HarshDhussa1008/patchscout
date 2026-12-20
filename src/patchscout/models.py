@@ -21,12 +21,13 @@ class App:
     name: str
     version: str
     publisher: str = ""
-    source: str = ""            # windows-registry, windows-appx, windows-file, macos-app, dpkg, rpm, snap, flatpak, brew, brew-cask
+    source: str = ""            # windows-registry, windows-appx, windows-file, macos-app, dpkg, rpm, snap, flatpak, brew, brew-cask, pypi, npm
     identifier: str = ""        # bundle id / package name / registry key
     location: str = ""
     os_package: bool = False    # managed by the Linux distro's package manager
     source_package: str = ""    # Debian/RPM source package (used for OSV)
     binaries: List[str] = field(default_factory=list)  # binary packages grouped under a source package
+    ecosystem: str = ""         # OSV ecosystem of a language package: "PyPI" or "npm"
 
     @property
     def key(self) -> str:

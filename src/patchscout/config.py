@@ -26,6 +26,7 @@ DEFAULTS: Dict[str, Any] = {
     "inventory": {
         "include_os_packages": True,   # dpkg/rpm on Linux
         "include_system_apps": False,  # /System/Applications on macOS
+        "language_packages": True,     # pip and npm packages installed outside projects
         "file_scan": True,             # Windows: portable apps + coverage gaps from running programs/shortcuts
         "exclude": [                   # case-insensitive regexes on the app name
             r"^Microsoft Visual C\+\+ .*Redistributable",

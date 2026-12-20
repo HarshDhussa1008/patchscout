@@ -41,7 +41,8 @@ def host_info(include_hostname: bool = True, include_username: bool = False) -> 
 
 
 def collect(include_os_packages: bool = True, include_system_apps: bool = False,
-            file_scan: bool = True, coverage: Optional[List[Dict[str, str]]] = None) -> List[App]:
+            file_scan: bool = True, coverage: Optional[List[Dict[str, str]]] = None,
+            language_packages: bool = True) -> List[App]:
     """Collect installed apps. On Windows, file_scan adds portable apps found on
     disk; programs that still can't be explained are appended to `coverage`."""
     if sys.platform.startswith("win"):
@@ -61,6 +62,15 @@ def collect(include_os_packages: bool = True, include_system_apps: bool = False,
         from patchscout.inventory import linux
 
         apps = linux.collect(include_os_packages=include_os_packages)
+    if language_packages:
+        from patchscout.inventory import langpkgs
+
+        try:
+            apps += langpkgs.collect()
+        except Exception as e:  # never lose the app inventory over this
+            import logging
+
+            logging.getLogger(__name__).warning("pip/npm inventory failed: %s", e)
     return group_os_packages(dedupe(apps))
 
 
@@ -69,7 +79,7 @@ def dedupe(apps: Iterable[App]) -> List[App]:
     for a in apps:
         if not a.name or not a.name.strip():
             continue
-        k = (a.name.strip().lower(), a.version.strip())
+        k = (a.name.strip().lower(), a.version.strip(), a.ecosystem)
         if k not in seen:
             seen[k] = a
     return sorted(seen.values(), key=lambda a: a.name.lower())

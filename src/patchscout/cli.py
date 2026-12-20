@@ -73,7 +73,8 @@ def cmd_inventory(args, cfg) -> int:
     inv = cfg["inventory"]
     gaps: list = []
     apps = apply_excludes(collect(inv["include_os_packages"], inv["include_system_apps"],
-                                  inv.get("file_scan", True), gaps), inv["exclude"])
+                                  inv.get("file_scan", True), gaps, inv.get("language_packages", True)),
+                          inv["exclude"])
     if args.json:
         from dataclasses import asdict
 
@@ -81,11 +82,20 @@ def cmd_inventory(args, cfg) -> int:
         if gaps:
             print(f"{len(gaps)} coverage gaps (run without --json to list them)", file=sys.stderr)
     else:
+        libs = [a for a in apps if a.ecosystem]
+        if not args.packages:
+            apps = [a for a in apps if not a.ecosystem]
         width = min(60, max((len(a.name) for a in apps), default=10))
         for a in apps:
-            where = f"  {a.identifier}" if a.source == "windows-file" else ""
+            where = f"  {a.identifier}" if a.source == "windows-file" else (f"  {a.location}" if a.ecosystem else "")
             print(f"{a.name[:width]:<{width}}  {a.version:<24}  {a.source}{where}")
         print(f"\n{len(apps)} applications/packages")
+        if libs and not args.packages:
+            per: Dict[str, int] = {}
+            for a in libs:
+                per[a.ecosystem] = per.get(a.ecosystem, 0) + 1
+            print("Language packages: " + ", ".join(f"{n} {eco}" for eco, n in sorted(per.items()))
+                  + " (list them with --packages)")
         if gaps:
             print(f"\nCoverage gaps: {len(gaps)} programs not explained by any installer record")
             for g in gaps:
@@ -208,6 +218,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("inventory", help="list installed applications (no network)")
     s.add_argument("--json", action="store_true")
+    s.add_argument("--packages", action="store_true", help="also list pip/npm packages")
     s.set_defaults(func=cmd_inventory)
 
     s = sub.add_parser("scan", help="inventory + vulnerabilities + latest versions, write reports")

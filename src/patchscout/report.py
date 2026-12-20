@@ -22,6 +22,7 @@ SOURCE_LABELS = {
     "repology": "Repology",
     # not a release feed: a version NVD says fixes the installed version's CVEs
     "nvd-fix-data": "NVD fixed version (newer releases may exist)",
+    "osv-fix": "OSV fixed version (newer releases may exist)",
 }
 
 SEV_COLORS = {"CRITICAL": "#7b0000", "HIGH": "#d13438", "MEDIUM": "#ca5010", "LOW": "#986f0b", "UNKNOWN": "#605e5c"}
@@ -40,6 +41,11 @@ def _unique_names(names) -> List[str]:
     for n in names:
         counts[n] = counts.get(n, 0) + 1
     return [n if c == 1 else f"{n} ({c} installs)" for n, c in sorted(counts.items(), key=lambda x: x[0].lower())]
+
+
+def _shown_name(f: AppFinding) -> str:
+    """'urllib3' -> 'urllib3 (PyPI)', so libraries are not mistaken for apps."""
+    return f"{f.app.name} ({f.app.ecosystem})" if f.app.ecosystem else f.app.name
 
 
 def _shown_version(f: AppFinding) -> str:
@@ -67,10 +73,11 @@ def summarize(result: ScanResult, min_severity: str = "LOW", top_n: int = 15) ->
                 kev_ids.add(v.id)
         top = sorted(vulns, key=lambda v: (not v.known_exploited, severity_rank(v.severity), -(v.score or 0)))
         risky.append({
-            "name": f.app.name,
+            "name": _shown_name(f),
             "version": _shown_version(f),
             "source": f.app.source,
             "latest": f.latest.latest_version if f.latest else ("distro" if f.app.os_package else ""),
+            "location": f.app.location if f.app.ecosystem else "",
             "counts": per,
             "total": len(vulns),
             "worst": min((v.severity for v in vulns), key=severity_rank),
@@ -86,7 +93,7 @@ def summarize(result: ScanResult, min_severity: str = "LOW", top_n: int = 15) ->
     outdated = sorted(
         (
             {
-                "name": f.app.name,
+                "name": _shown_name(f),
                 "version": _shown_version(f),
                 "latest": f.latest.latest_version,
                 "latest_source": SOURCE_LABELS.get(f.latest.source, f.latest.source),
@@ -98,7 +105,7 @@ def summarize(result: ScanResult, min_severity: str = "LOW", top_n: int = 15) ->
         ),
         key=lambda r: r["name"].lower(),
     )
-    unassessed = [f for f in result.findings if not f.app.os_package and not f.assessed]
+    unassessed = [f for f in result.findings if not f.app.os_package and not f.app.ecosystem and not f.assessed]
     not_assessed = _unique_names(f.app.name for f in unassessed if not f.identity_id)
     no_cve_product = _unique_names(f.app.name for f in unassessed if f.identity_id)
     identified = sum(1 for f in result.findings if f.identity_id)

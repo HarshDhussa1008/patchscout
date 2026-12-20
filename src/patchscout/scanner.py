@@ -7,6 +7,7 @@ import re
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from functools import cmp_to_key
 from typing import Any, Callable, Dict, List, Optional
 
 from patchscout import __version__, catalog
@@ -43,7 +44,7 @@ def scan(
     if apps is None:
         say("Collecting installed applications...")
         apps = collect(inv["include_os_packages"], inv["include_system_apps"],
-                       inv.get("file_scan", True), coverage)
+                       inv.get("file_scan", True), coverage, inv.get("language_packages", True))
     apps = apply_excludes(apps, inv.get("exclude", []))
     say(f"Found {len(apps)} applications/packages")
 
@@ -53,24 +54,44 @@ def scan(
     if not offline:
         http = http or HttpClient(Cache(g["cache_file"]), ca_bundle=g["ca_bundle"])
 
-        # 1) OSV for Linux distro packages (one batch call, precise)
+        # 1) OSV for Linux distro packages and pip/npm packages (batch calls, precise)
+        groups: Dict[str, List[App]] = {}
         os_pkgs = [a for a in apps if a.os_package]
         if os_pkgs and src["osv"] and sys.platform.startswith("linux"):
             from patchscout.inventory.linux import os_release
 
             eco = ecosystem_from_os_release(os_release())
             if eco:
-                say(f"Querying OSV.dev for {len(os_pkgs)} {eco} packages...")
-                try:
-                    res = OsvSource(http, eco, src["osv_detail_limit"]).query(os_pkgs)
-                    for key, vulns in res.items():
-                        findings[key].vulns.extend(vulns)
-                        findings[key].match_confidence = "exact"
-                    sources_used.append("osv.dev")
-                except Exception as e:  # keep going with other sources
-                    warnings.append(f"OSV lookup failed: {e}")
+                groups[eco] = os_pkgs
             else:
                 warnings.append("OSV: this Linux distribution is not supported yet")
+        for a in apps:
+            if a.ecosystem and src["osv"]:
+                groups.setdefault(a.ecosystem, []).append(a)
+        for eco, pkgs in groups.items():
+            say(f"Querying OSV.dev for {len(pkgs)} {eco} packages...")
+            osv = OsvSource(http, eco, src["osv_detail_limit"])
+            try:
+                res = osv.query(pkgs)
+            except Exception as e:  # keep going with other sources
+                warnings.append(f"OSV lookup failed for {eco}: {e}")
+                for a in pkgs:
+                    if a.ecosystem:
+                        findings[a.key].assessed = False
+                continue
+            for a in pkgs:
+                findings[a.key].match_confidence = "exact"
+            for key, vulns in res.items():
+                f = findings[key]
+                f.vulns.extend(vulns)
+                fixes = [v.newer_version for v in vulns if v.newer_version]
+                if f.app.ecosystem and fixes:
+                    # the release that fixes every advisory found (when OSV names one)
+                    f.latest = Release(max(fixes, key=cmp_to_key(ver.compare)), "osv-fix",
+                                       f"https://osv.dev/list?ecosystem={eco}&q={f.app.name}")
+                    f.outdated = True
+            if "osv.dev" not in sources_used:
+                sources_used.append("osv.dev")
 
         # 2) Identify desktop apps by strong identifiers (winget / Homebrew)
         if index is None and cfg.get("identity", {}).get("enabled", True):
@@ -86,7 +107,7 @@ def scan(
         # comparing them with upstream releases or NVD ranges is misleading.
         targets = []
         for a in apps:
-            if a.os_package:
+            if a.os_package or a.ecosystem:
                 continue
             ident = index.resolve(a) if index else None
             targets.append((a, ident, catalog.lookup(a, ident)))

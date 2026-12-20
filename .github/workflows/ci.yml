@@ -26,6 +26,6 @@ jobs:
         run: |
           patchscout inventory
           patchscout inventory --json > inventory.json
-          python -c "import json; [print(a['source'], a['name'], a['identifier']) for a in json.load(open('inventory.json')) if a['source'] in ('windows-file', 'windows-appx')]"
+          python -c "import json; [print(a['source'], a['name'], a['identifier']) for a in json.load(open('inventory.json')) if a['source'] in ('windows-file', 'windows-appx', 'npm') or a['name'] in ('pip', 'setuptools')]"
           patchscout scan --offline --out reports
           patchscout schedule install --dry-run
