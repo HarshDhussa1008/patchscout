@@ -82,8 +82,10 @@ def _clean_version(v: str) -> str:
 
 
 def _windows_dirs(env: Dict[str, str]) -> Dict[str, List[str]]:
+    env = {k.upper(): v for k, v in env.items()}  # os.environ upper-cases keys on Windows
+
     def p(*names):
-        return [_norm_path(env[n]) for n in names if env.get(n)]
+        return [_norm_path(env[n.upper()]) for n in names if env.get(n.upper())]
 
     windir = p("WINDIR", "SystemRoot")
     program_files = p("ProgramFiles", "ProgramFiles(x86)", "ProgramW6432", "ProgramData")

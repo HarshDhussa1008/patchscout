@@ -20,7 +20,10 @@ class ClassifyTests(unittest.TestCase):
         ]
 
     def run_classify(self, records):
-        return files.classify(records, self.apps, ENV)
+        new, gaps = files.classify(records, self.apps, ENV)
+        # os.environ upper-cases its keys on Windows; the result must not change
+        self.assertEqual((new, gaps), files.classify(records, self.apps, {k.upper(): v for k, v in ENV.items()}))
+        return new, gaps
 
     def test_classify(self):
         records = [
