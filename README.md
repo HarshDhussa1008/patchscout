@@ -89,7 +89,9 @@ Each scan writes four files:
 | All | **pip and npm packages** installed outside projects: every Python install's site-packages (python.org, install manager, Store, `--user`, pipx, uv tools, conda, Homebrew), and global `node_modules` (npm -g, nvm, fnm, Homebrew, Node's own folder) with the dependencies each tool ships | **OSV.dev** (exact per-package data from GitHub advisories and PyPA) | The release that fixes the advisories found |
 
 CVEs that CISA lists as **Known Exploited** are flagged and sorted to the top.
-Libraries are shown with their ecosystem, for example `urllib3 (PyPI)`.
+Libraries get their own report section, one row per library however many
+environments carry a copy, with the versions affected, the release that fixes
+them, and where they live (for example `Python 3.11 (user), uv tool litellm`).
 `patchscout inventory` prints only their count; add `--packages` to list them.
 Turn this off with `language_packages = false` under `[inventory]`.
 

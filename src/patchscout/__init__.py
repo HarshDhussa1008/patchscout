@@ -1,3 +1,3 @@
 """PatchScout: installed-software inventory, vulnerability and release check."""
 
-__version__ = "0.4.1"
+__version__ = "0.4.2"

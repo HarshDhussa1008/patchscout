@@ -82,6 +82,9 @@ def dedupe(apps: Iterable[App]) -> List[App]:
         k = (a.name.strip().lower(), a.version.strip(), a.ecosystem)
         if k not in seen:
             seen[k] = a
+        elif a.ecosystem and a.location and a.location not in seen[k].location.split(" | "):
+            # the same library version in several environments: remember them all
+            seen[k].location = " | ".join(filter(None, [seen[k].location, a.location]))
     return sorted(seen.values(), key=lambda a: a.name.lower())
 
 

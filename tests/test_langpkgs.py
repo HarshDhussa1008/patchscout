@@ -76,7 +76,7 @@ class ScanTests(unittest.TestCase):
             res = []
             for q in body["queries"]:
                 pkg = q["package"]
-                if (pkg["name"], pkg["ecosystem"]) == ("urllib3", "PyPI"):
+                if (pkg["name"], pkg["ecosystem"]) == ("urllib3", "PyPI") and q["version"].startswith("1."):
                     res.append({"vulns": [{"id": "GHSA-aaaa"}, {"id": "GHSA-bbbb"}]})
                 elif (pkg["name"], pkg["ecosystem"]) == ("lodash", "npm"):
                     res.append({"vulns": [{"id": "GHSA-cccc"}]})
@@ -99,16 +99,38 @@ class ScanTests(unittest.TestCase):
         cfg = copy.deepcopy(DEFAULTS)
         cfg["general"]["cache_file"] = ""
         cfg["sources"]["nvd"] = cfg["sources"]["releases"] = False
-        apps = [App("urllib3", "1.26.5", source="pypi", identifier="urllib3", ecosystem="PyPI", location="site"),
+        apps = [App("urllib3", "1.26.5", source="pypi", identifier="urllib3", ecosystem="PyPI",
+                    location=r"C:\Users\me\pipx\venvs\httpie\Lib\site-packages"),
+                App("urllib3", "1.26.4", source="pypi", identifier="urllib3", ecosystem="PyPI",
+                    location=r"C:\Users\me\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages"),
+                App("urllib3", "2.8.0", source="pypi", identifier="urllib3", ecosystem="PyPI", location="/x/fixed"),
                 App("lodash", "4.17.15", source="npm", identifier="lodash", ecosystem="npm"),
                 App("six", "1.16.0", source="pypi", identifier="six", ecosystem="PyPI")]
         r = scan(cfg, apps=apps, http=http, index=fake_index())
-        by = {f.app.name: f for f in r.findings}
+        by = {f.app.name: f for f in r.findings if f.app.version != "2.8.0"}
         self.assertEqual(len(by["urllib3"].vulns), 2)
         self.assertEqual(by["urllib3"].latest.latest_version, "1.26.19")   # fixes both, same line first
         self.assertEqual(by["lodash"].latest.latest_version, "4.17.21")
         self.assertEqual((by["six"].vulns, by["six"].latest, by["six"].assessed), ([], None, True))
         self.assertFalse(any("cves/2.0" in c[1] for c in http.calls))      # no NVD lookups for libraries
         s = report.summarize(r, "LOW", 10)
-        self.assertEqual({x["name"] for x in s["risky_apps"]}, {"urllib3 (PyPI)", "lodash (npm)"})
+        self.assertEqual(s["risky_apps"], [])
+        rows = {x["name"]: x for x in s["risky_packages"]}
+        self.assertEqual(set(rows), {"urllib3 (PyPI)", "lodash (npm)"})     # one row for both urllib3 copies
+        self.assertEqual(rows["urllib3 (PyPI)"]["version"], "1.26.4, 1.26.5")
+        self.assertEqual(rows["urllib3 (PyPI)"]["total"], 2)                 # advisories counted once
+        self.assertEqual(rows["urllib3 (PyPI)"]["where"], "Python 3.14, pipx httpie")
+        self.assertEqual((s["apps_scanned"], s["packages_scanned"], s["packages_with_vulns"], s["outdated_count"]), (0, 3, 2, 0))
+        self.assertNotIn("2.8.0", rows["urllib3 (PyPI)"]["version"])         # the fixed copy is not listed
         self.assertEqual(s["not_assessed_count"], 0)
+        md = report.to_markdown(s)
+        self.assertIn("## Vulnerable pip/npm packages (2 of 2)", md)
+        self.assertIn("2 vulnerable pip/npm packages", report.headline(s))
+        self.assertIn("urllib3 (PyPI)", report.to_html(s))
+        self.assertIn("urllib3 (PyPI)", json.dumps(report.to_teams_card(s)))
+
+    def test_where_label(self):
+        self.assertEqual(report.where_label(
+            r"C:\Users\me\AppData\Roaming\Python\Python311\site-packages | /home/me/.local/share/uv/tools/litellm/lib/python3.13/site-packages"
+            " | C:\\Users\\me\\AppData\\Roaming\\npm\\node_modules (@angular/cli) | /opt/node22/lib/node_modules"),
+            "Python 3.11 (user), uv tool litellm, npm -g @angular/cli +1 more")
