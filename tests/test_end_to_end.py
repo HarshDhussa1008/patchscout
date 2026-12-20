@@ -59,6 +59,7 @@ class EndToEndTests(unittest.TestCase):
         self.assertEqual(s["severity_counts"]["CRITICAL"], 1)
         self.assertIn("Google Chrome", report.to_markdown(s))
         self.assertEqual(s["not_assessed_apps"], ["Internal Tool"])
+        self.assertEqual(report._unique_names(["TallyPrime", "b", "TallyPrime"]), ["b", "TallyPrime (2 installs)"])
         self.assertIn("Not assessed (1)", report.to_markdown(s))
         self.assertIn("CVE-2026-1111", report.to_html(s))
 
@@ -103,6 +104,9 @@ class EndToEndTests(unittest.TestCase):
         apps = [App("Foxit PDF Reader", "2025.2.0.33046", "Foxit", "windows-registry", identifier="HKLM\\x")]
         f = scan(self.cfg, apps=apps, http=http, progress=lambda m: None, index=IdentityIndex(stale)).findings[0]
         self.assertEqual((f.latest.latest_version, f.latest.source, f.outdated), ("2026.2.0.39747", "nvd-fix-data", True))
+        from patchscout.models import ScanResult, HostInfo
+        r = ScanResult(HostInfo("h", "Windows", "11", "AMD64"), "", "", [f])
+        self.assertIn("NVD fixed version (newer releases may exist)", report.to_markdown(report.summarize(r)))
 
     def test_python_versions_are_decoded(self):
         seen = []

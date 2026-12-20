@@ -15,6 +15,15 @@ from typing import Any, Dict, List
 
 from patchscout.models import SEVERITY_ORDER, AppFinding, ScanResult, severity_rank
 
+SOURCE_LABELS = {
+    "winget": "winget",
+    "homebrew-cask": "Homebrew",
+    "homebrew-formula": "Homebrew",
+    "repology": "Repology",
+    # not a release feed: a version NVD says fixes the installed version's CVEs
+    "nvd-fix-data": "NVD fixed version (newer releases may exist)",
+}
+
 SEV_COLORS = {"CRITICAL": "#7b0000", "HIGH": "#d13438", "MEDIUM": "#ca5010", "LOW": "#986f0b", "UNKNOWN": "#605e5c"}
 
 
@@ -23,6 +32,14 @@ def _visible(f: AppFinding, min_severity: str):
     if min_severity.upper() == "LOW":
         limit = severity_rank("UNKNOWN")      # lowest threshold shows everything
     return [v for v in f.vulns if severity_rank(v.severity) <= limit or v.known_exploited]
+
+
+def _unique_names(names) -> List[str]:
+    """'TallyPrime', 'TallyPrime' -> 'TallyPrime (2 installs)'."""
+    counts: Dict[str, int] = {}
+    for n in names:
+        counts[n] = counts.get(n, 0) + 1
+    return [n if c == 1 else f"{n} ({c} installs)" for n, c in sorted(counts.items(), key=lambda x: x[0].lower())]
 
 
 def _shown_version(f: AppFinding) -> str:
@@ -72,7 +89,7 @@ def summarize(result: ScanResult, min_severity: str = "LOW", top_n: int = 15) ->
                 "name": f.app.name,
                 "version": _shown_version(f),
                 "latest": f.latest.latest_version,
-                "latest_source": f.latest.source,
+                "latest_source": SOURCE_LABELS.get(f.latest.source, f.latest.source),
                 "url": f.latest.url,
                 "confidence": f.match_confidence or ("catalog" if f.latest else ""),
             }
@@ -82,8 +99,8 @@ def summarize(result: ScanResult, min_severity: str = "LOW", top_n: int = 15) ->
         key=lambda r: r["name"].lower(),
     )
     unassessed = [f for f in result.findings if not f.app.os_package and not f.assessed]
-    not_assessed = sorted((f.app.name for f in unassessed if not f.identity_id), key=str.lower)
-    no_cve_product = sorted((f.app.name for f in unassessed if f.identity_id), key=str.lower)
+    not_assessed = _unique_names(f.app.name for f in unassessed if not f.identity_id)
+    no_cve_product = _unique_names(f.app.name for f in unassessed if f.identity_id)
     identified = sum(1 for f in result.findings if f.identity_id)
     return {
         "host": result.host.hostname,
