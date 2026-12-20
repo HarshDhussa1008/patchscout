@@ -117,7 +117,7 @@ MICROSOFT_APPX_KEEP = {
     "msteams", "microsoftteams", "microsoft.windowsterminal", "microsoft.powertoys",
     "microsoft.powershell", "microsoft.companyportal", "microsoft.outlookforwindows",
     "microsoft.desktopappinstaller", "microsoft.windowsnotepad", "microsoft.paint",
-    "microsoft.remotedesktop", "microsoft.windowsapp", "microsoft.microsoftedge.stable",
+    "microsoft.remotedesktop", "microsoft.windowsapp",
     "microsoft.todos", "microsoft.whiteboard", "microsoft.powerautomatedesktop",
 }
 _RUNTIME_RE = re.compile(r"vclibs|\.net\.|ui\.xaml|winappruntime|windowsappruntime|directx|framework", re.I)
@@ -156,6 +156,13 @@ def _manifest_names(install_location: str) -> Tuple[str, str]:
     return tag("DisplayName"), tag("PublisherDisplayName")
 
 
+def pretty_package_name(name: str) -> str:
+    """'Microsoft.WindowsTerminal' -> 'Windows Terminal'; 'Clipchamp.Clipchamp' -> 'Clipchamp'."""
+    last = name.rsplit(".", 1)[-1] if "." in name else name
+    last = re.sub(r"(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", " ", last)
+    return last.strip() or name
+
+
 def appx_to_apps(packages: Iterable[Dict[str, object]], manifest_reader=_manifest_names) -> List[App]:
     """Turn Get-AppxPackage records into Apps, dropping runtimes and inbox components."""
     apps: List[App] = []
@@ -179,7 +186,7 @@ def appx_to_apps(packages: Iterable[Dict[str, object]], manifest_reader=_manifes
         display, pub_display = manifest_reader(location)
         apps.append(
             App(
-                name=display or name,
+                name=display or pretty_package_name(name),
                 version=str(p.get("Version") or ""),
                 publisher=pub_display or _publisher_display(publisher),
                 source="windows-appx",

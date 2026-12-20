@@ -25,8 +25,9 @@ import os
 import re
 from typing import Dict, Iterable, List, Optional, Tuple
 
-from patchscout.identity import normalize_name
+from patchscout.identity import normalize_name, publisher_tokens
 from patchscout.models import App
+from patchscout.version import numeric_parts
 
 log = logging.getLogger(__name__)
 
@@ -71,6 +72,10 @@ _HELPER_RE = re.compile(
 _OS_PRODUCT_RE = re.compile(r"windows.{0,3} operating system", re.I)
 
 
+# Shared components of products the inventory already lists (Windows SDK, Office).
+_SKIP_PARTS = ("\\windows kits\\", "\\common files\\microsoft shared\\")
+
+
 def _norm_path(p: str) -> str:
     return ntpath.normcase(ntpath.normpath(p)).rstrip("\\/") if p else ""
 
@@ -105,13 +110,33 @@ def classify(records: Iterable[Dict[str, object]], apps: List[App],
     env = dict(os.environ if env is None else env)
     dirs = _windows_dirs(env)
     locations = [_norm_path(a.location) for a in apps if a.location and len(a.location) > 3]
-    names = [n for n in (normalize_name(a.name) for a in apps) if len(n) >= 3]
+    # Store apps keep helpers in their per-user data folder (...\AppData\Local\Packages\<family>\)
+    families = {a.identifier.lower() for a in apps if a.source == "windows-appx" and a.identifier}
+    known = [(normalize_name(a.name).split(), numeric_parts(a.version)[:2], publisher_tokens(a.publisher))
+             for a in apps]
+    known = [k for k in known if k[0]]
 
-    def explained_by_name(product: str) -> bool:
-        n = normalize_name(product)
-        if len(n) < 3:
+    def explained_by_name(product: str, version: str, company: str) -> bool:
+        words = normalize_name(product).split()
+        if not words or len(" ".join(words)) < 3:
             return False
-        return any(a == n or a.startswith(n + " ") or n.startswith(a + " ") for a in names)
+        line = numeric_parts(version)[:2]
+        comp = publisher_tokens(company) - {"microsoft"}
+        for app_words, app_line, app_pub in known:
+            short, long_ = sorted((words, app_words), key=len)
+            contained = any(long_[i:i + len(short)] == short for i in range(len(long_) - len(short) + 1))
+            if contained:
+                # same product name: the same copy, unless it is a different release line
+                # (an old copy of VS Code in Downloads is worth reporting on its own)
+                if not line or not app_line or line == app_line:
+                    return True
+                continue
+            # same vendor and a matching first word: "CrowdStrike Falcon Sensor" is part of
+            # "CrowdStrike Windows Sensor", "Tally" of "TallyPrime"
+            a, b = words[0], app_words[0]
+            if comp & app_pub and len(min(a, b, key=len)) >= 4 and (a.startswith(b) or b.startswith(a)):
+                return True
+        return False
 
     # PatchScout's own launcher and interpreter
     own = {"patchscout.exe", "patchscout-script.exe"}
@@ -124,13 +149,16 @@ def classify(records: Iterable[Dict[str, object]], apps: List[App],
             continue
         if _under(path, locations):
             continue
-        if ntpath.basename(path) in own:
+        if ntpath.basename(path) in own or any(part in path for part in _SKIP_PARTS):
+            continue
+        m = re.search(r"\\appdata\\local\\packages\\([^\\]+)\\", path)
+        if m and m.group(1) in families:
             continue
         product = str(r.get("ProductName") or r.get("FileDescription") or "").strip()
         if _OS_PRODUCT_RE.search(product):
             continue
         version = _clean_version(str(r.get("ProductVersion") or "")) or _clean_version(str(r.get("FileVersion") or ""))
-        if product and explained_by_name(product):
+        if product and explained_by_name(product, version, str(r.get("CompanyName") or "")):
             continue
         running = bool(r.get("Running"))
         if not product or not version:

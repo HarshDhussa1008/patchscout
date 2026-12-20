@@ -49,6 +49,33 @@ class ClassifyTests(unittest.TestCase):
         self.assertEqual([(g["product"], g["reason"].split(",")[0]) for g in gaps],
                          [("Acme Agent", "under Program Files"), ("", "running")])
 
+    def test_real_laptop_noise(self):
+        """Cases from a real Windows 11 laptop: all of these belong to inventoried apps."""
+        self.apps = [
+            App("CrowdStrike Windows Sensor", "8.12.21608.0", "CrowdStrike, Inc.", "windows-registry"),
+            App("TallyPrime", "Series A 7.1.0 Build 29327", "Tally Solutions Pvt. Ltd.", "windows-registry"),
+            App("Microsoft 365 Apps for enterprise - en-us", "16.0.20527.20288", "Microsoft Corporation", "windows-registry"),
+            App("Claude", "19.39161.4.0", "Anthropic", "windows-appx", identifier="Claude_pzs8sxrjxfjjc"),
+            App("Microsoft Visual Studio Code (User)", "1.151.1", "Microsoft Corporation", "windows-registry"),
+        ]
+        records = [
+            rec(r"C:\Program Files (x86)\Windows Kits\10\App Certification Kit\appcertui.exe", "Windows App Certification Kit", "10.0.26100.8249", "Microsoft Corporation", True),
+            rec(r"C:\Program Files\Common Files\Microsoft Shared\ClickToRun\AppVShNotify.exe", "Microsoft Office", "16.0.20625.20044", "Microsoft Corporation", True),
+            rec(r"C:\Program Files\CrowdStrike\CsFalconUIHost.exe", "CrowdStrike Falcon Sensor", "8.12.21608.0", "CrowdStrike, Inc.", True),
+            rec(r"C:\Users\me\AppData\Local\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\Claude-NativeHost\19.39161.4\chrome-native-host.exe", running=True),
+            rec(r"C:\TallyPrime\tally.exe", "Tally", "1.1.7.2.1", "Tally Solutions Pvt. Ltd."),
+            # same product, other release line: a second, older copy worth reporting
+            rec(r"C:\Users\me\Downloads\VSCode\Code.exe", "Visual Studio Code", "1.127.0", "Microsoft Corporation"),
+            # same product and line: the installed copy
+            rec(r"C:\Users\me\Desktop\Code.exe", "Visual Studio Code", "1.151.1", "Microsoft Corporation"),
+            # a Microsoft tool that is not part of any listed app still counts
+            rec(r"C:\Tools\procexp.exe", "Process Explorer", "17.06", "Sysinternals - www.sysinternals.com"),
+        ]
+        new, gaps = self.run_classify(records)
+        self.assertEqual(gaps, [])
+        self.assertEqual(sorted((a.name, a.version) for a in new),
+                         [("Process Explorer", "17.06"), ("Visual Studio Code", "1.127.0")])
+
     def test_version_cleanup(self):
         self.assertEqual(files._clean_version("1, 2, 3, 4"), "1.2.3.4")
         self.assertEqual(files._clean_version("6.3.5 (build 44805)"), "6.3.5")

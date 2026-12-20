@@ -83,7 +83,8 @@ def cmd_inventory(args, cfg) -> int:
     else:
         width = min(60, max((len(a.name) for a in apps), default=10))
         for a in apps:
-            print(f"{a.name[:width]:<{width}}  {a.version:<24}  {a.source}")
+            where = f"  {a.identifier}" if a.source == "windows-file" else ""
+            print(f"{a.name[:width]:<{width}}  {a.version:<24}  {a.source}{where}")
         print(f"\n{len(apps)} applications/packages")
         if gaps:
             print(f"\nCoverage gaps: {len(gaps)} programs not explained by any installer record")

@@ -43,10 +43,16 @@ class WindowsTests(unittest.TestCase):
         names = {"C:\\Program Files\\WindowsApps\\Claude": ("Claude", "Anthropic")}
         apps = windows.appx_to_apps(pkgs, manifest_reader=lambda loc: names.get(loc, ("", "")))
         self.assertEqual([(a.name, a.identifier) for a in apps],
-                         [("Claude", "Claude_pzs8sxrjxfjjc"), ("MSTeams", "MSTeams_8wekyb3d8bbwe")])
+                         [("Claude", "Claude_pzs8sxrjxfjjc"), ("MS Teams", "MSTeams_8wekyb3d8bbwe")])
         self.assertEqual(apps[0].source, "windows-appx")
         self.assertEqual(apps[0].publisher, "Anthropic")
         self.assertEqual(apps[1].publisher, "Microsoft Corporation")
+
+    def test_pretty_package_name(self):
+        self.assertEqual(windows.pretty_package_name("Microsoft.WindowsTerminal"), "Windows Terminal")
+        self.assertEqual(windows.pretty_package_name("Microsoft.PowerAutomateDesktop"), "Power Automate Desktop")
+        self.assertEqual(windows.pretty_package_name("Clipchamp.Clipchamp"), "Clipchamp")
+        self.assertEqual(windows.pretty_package_name("Claude"), "Claude")
 
     def test_appx_powershell_and_registry_fallback(self):
         import json as _json
