@@ -59,9 +59,9 @@ class CollectTests(unittest.TestCase):
             os.makedirs(nvm)
             env = {"HOME": home, "PATH": ""}
             dirs = langpkgs.python_site_dirs("linux", env, include_running=False)
-            self.assertEqual(dirs[0], site)
+            self.assertEqual(dirs[0], os.path.normpath(site))
             self.assertFalse(any(d.startswith("/usr/lib/") for d in dirs))
-            self.assertEqual(langpkgs.npm_roots("linux", env), [(nvm, True)])
+            self.assertEqual(langpkgs.npm_roots("linux", env), [(os.path.normpath(nvm), True)])
 
     def test_dedupe_keeps_ecosystems_apart(self):
         apps = [App("requests", "2.31.0", source="pypi", ecosystem="PyPI"),

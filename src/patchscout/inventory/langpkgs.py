@@ -42,7 +42,7 @@ def _expand(patterns: Iterable[str], env: Dict[str, str]) -> List[str]:
         missing = [v for v in re.findall(r"\{(\w+)\}", pat) if not env.get(v)]
         if missing:
             continue
-        for p in sorted(glob.glob(pat.format(**env))):
+        for p in sorted(os.path.normpath(g) for g in glob.glob(pat.format(**env))):
             if os.path.isdir(p) and p not in out:
                 out.append(p)
     return out
