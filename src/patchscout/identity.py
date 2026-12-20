@@ -133,6 +133,11 @@ class IdentityIndex:
         installed = numeric_parts(app.version)[:2]
 
         def version_affinity(pid):
+            # only version-numbered packages (Python.Python.3.12, Oracle.JDK.21);
+            # installer variants (.Inno, .EXE, .MSI) of one product must not win
+            # just because an abandoned variant is stuck at the installed version
+            if not re.search(r"\.\d+(\.\d+)?$", pid):
+                return 0
             row = self.winget[pid]
             latest = numeric_parts(row[4] or row[3])
             n = 0

@@ -40,6 +40,13 @@ _NOISE_WORDS = {
 }
 
 
+_GENERIC_WORDS = {
+    "agent", "service", "services", "sensor", "tool", "tools", "utility", "manager",
+    "launcher", "helper", "plugin", "extension", "add", "addin", "suite", "studio",
+    "server", "runtime", "windows", "mac", "macos", "pro", "free", "community",
+}
+
+
 def split_cpe(cpe: str) -> List[str]:
     return _CPE_SPLIT.split(cpe)
 
@@ -59,6 +66,18 @@ def name_tokens(text: str) -> set:
     return {t for t in toks if t and t not in _NOISE_WORDS}
 
 
+def _date_like(version: str) -> bool:
+    """'202107-1', '2025-01-13', '20230101': versions that are really dates."""
+    parts = ver.numeric_parts(version)
+    return bool(parts) and parts[0] >= 1990
+
+
+def _comparable(a: str, b: str) -> bool:
+    # A product whose versions are dates (Terraform Enterprise "v202107-1")
+    # cannot be compared with one that uses normal versions ("1.15.8").
+    return _date_like(a) == _date_like(b)
+
+
 def version_matches(match: Dict[str, Any], cpe_version: str, installed: str) -> bool:
     """Does an NVD cpeMatch entry cover the installed version?
 
@@ -70,7 +89,7 @@ def version_matches(match: Dict[str, Any], cpe_version: str, installed: str) -> 
     if cpe_version == "-" or not cpe_version:
         return False
     if cpe_version != "*":
-        return ver.compare(cpe_version, installed) == 0
+        return _comparable(cpe_version, installed) and ver.compare(cpe_version, installed) == 0
     if not any(k in match for k in ("versionStartIncluding", "versionStartExcluding",
                                     "versionEndIncluding", "versionEndExcluding")):
         return False
@@ -82,7 +101,9 @@ def version_matches(match: Dict[str, Any], cpe_version: str, installed: str) -> 
     ]
     for key, ok in checks:
         bound = match.get(key)
-        if bound is not None and not ok(ver.compare(installed, bound)):
+        if bound is None:
+            continue
+        if not _comparable(installed, bound) or not ok(ver.compare(installed, bound)):
             return False
     return True
 
@@ -121,8 +142,7 @@ def _platform_ok(conf: Dict[str, Any], platform: str) -> bool:
     return any(c in wanted or c[1].startswith(platform) for c in os_criteria)
 
 
-def cve_affects(cve: Dict[str, Any], vendor: str, product: str, installed: str,
-                platform: str = "") -> bool:
+def _affecting_matches(cve: Dict[str, Any], vendor: str, product: str, installed: str, platform: str):
     platform = platform or current_platform()
     for conf in cve.get("configurations", []) or []:
         if not _platform_ok(conf, platform):
@@ -139,8 +159,27 @@ def cve_affects(cve: Dict[str, Any], vendor: str, product: str, installed: str,
                 if unescape(parts[4]).lower() != unescape(product).lower():
                     continue
                 if version_matches(m, parts[5], installed):
-                    return True
-    return False
+                    yield m
+
+
+def cve_affects(cve: Dict[str, Any], vendor: str, product: str, installed: str,
+                platform: str = "") -> bool:
+    return any(True for _ in _affecting_matches(cve, vendor, product, installed, platform))
+
+
+def newest_known_version(cve: Dict[str, Any], vendor: str, product: str, installed: str,
+                         platform: str = "") -> str:
+    """Highest range end in the matches affecting `installed`. That version
+    was really released, so if it is newer than the installed one, a newer
+    release exists even when the release feeds have not caught up."""
+    best = ""
+    for m in _affecting_matches(cve, vendor, product, installed, platform):
+        for key in ("versionEndExcluding", "versionEndIncluding"):
+            b = m.get(key)
+            if b and _comparable(b, installed) and ver.compare(b, installed) > 0:
+                if not best or ver.compare(b, best) > 0:
+                    best = b
+    return best
 
 
 def parse_cve(cve: Dict[str, Any]) -> Vuln:
@@ -185,10 +224,20 @@ class NvdSource:
         return self.http.get_json(url, params=params, headers=headers, ttl=ttl)
 
     def guess_product(self, app: App) -> Optional[Tuple[str, str]]:
-        """Find vendor:product in the CPE dictionary for an uncatalogued app."""
+        """Find vendor:product in the CPE dictionary for an uncatalogued app.
+
+        NVD's keyword search needs every word to appear, so "Wazuh Agent"
+        finds nothing; a second search drops generic words like "agent"."""
         tokens = name_tokens(app.name)
         if not tokens:
             return None
+        found = self._guess(tokens, app)
+        core = tokens - _GENERIC_WORDS
+        if not found and core and core != tokens:
+            found = self._guess(core, app)
+        return found
+
+    def _guess(self, tokens: set, app: App) -> Optional[Tuple[str, str]]:
         data = self._get(
             CPES_URL,
             {"keywordSearch": " ".join(sorted(tokens)), "resultsPerPage": 100},
@@ -239,7 +288,9 @@ class NvdSource:
                 if cve.get("vulnStatus") == "Rejected":
                     continue
                 if cve_affects(cve, vendor, product, installed):
-                    vulns.append(parse_cve(cve))
+                    v = parse_cve(cve)
+                    v.newer_version = newest_known_version(cve, vendor, product, installed)
+                    vulns.append(v)
             if not items:
                 break
             start += len(items)

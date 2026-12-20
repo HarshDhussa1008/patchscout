@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -111,10 +112,18 @@ def scan(
             f = findings[app.key]
             if ident:
                 f.identity_source, f.identity_id, f.identity_method = ident.source, ident.id, ident.method
+            numbered_line = bool(ident and ident.source == "winget" and re.search(r"\.\d+(\.\d+)?$", ident.id))
+            is_python = bool((entry and entry.cpe == "python:python")
+                             or (ident and ident.id.lower().startswith("python.")))
+            version = ver.effective_version(app.name, app.version, python=is_python)
+            if version != app.version:
+                f.version_used = version
             if nvd:
                 try:
                     vp = None
-                    if entry and entry.cpe:
+                    if entry and entry.cpe == "-":
+                        pass                       # known product that NVD does not track
+                    elif entry and entry.cpe:
                         vendor, product = entry.cpe.split(":", 1)
                         vp, f.match_confidence = (vendor, product), "catalog"
                     elif nvd.heuristic and (ident or src.get("guess_unresolved")):
@@ -125,7 +134,7 @@ def scan(
                             f.match_confidence = "heuristic"
                     if vp:
                         f.cpe = f"{vp[0]}:{vp[1]}"
-                        f.vulns.extend(nvd.vulns_for(vp[0], vp[1], app.version))
+                        f.vulns.extend(nvd.vulns_for(vp[0], vp[1], version))
                     else:
                         f.assessed = False
                 except Exception as e:
@@ -140,10 +149,25 @@ def scan(
                         f.latest = rel.formula(ident.id)
                     else:
                         f.latest = rel.latest(app, entry)
-                    if f.latest:
-                        f.outdated = ver.is_outdated(app.version, f.latest.latest_version)
+                    if f.latest and is_python:
+                        f.latest.latest_version = ver.decode_python_msi(f.latest.latest_version)
                 except Exception as e:
                     f.errors.append(f"releases: {e}")
+            # NVD fix data can prove a newer release exists even when the
+            # release feed lags (or the identity points at a stale package).
+            newer = ""
+            for v in f.vulns:
+                if v.newer_version and (not newer or ver.compare(v.newer_version, newer) > 0):
+                    newer = v.newer_version
+            if newer and f.latest and numbered_line:
+                # side-by-side lines (Python.Python.3.11): a fix on another line
+                # (3.13.x) is not this package's latest version
+                if ver.numeric_parts(newer)[:2] != ver.numeric_parts(version)[:2]:
+                    newer = ""
+            if newer and (not f.latest or ver.compare(newer, f.latest.latest_version) > 0):
+                f.latest = Release(newer, "nvd-fix-data", f"https://nvd.nist.gov/vuln/search?query={f.cpe}")
+            if f.latest:
+                f.outdated = ver.is_outdated(version, f.latest.latest_version)
             return app
 
         done = 0

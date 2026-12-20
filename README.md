@@ -213,6 +213,10 @@ from a short list you can fix once, by adding it to the catalog.
 - **"Latest version" comes from package-manager metadata.** It can lag
   vendor releases by a day or two. It can also differ for apps with
   per-platform version schemes, such as Microsoft Office.
+- **NVD sometimes files several components under one product.** Wazuh's
+  agent and server share `wazuh:wazuh`, so an agent install can be shown
+  CVEs that only affect the server. Microsoft 365 Apps CVEs carry no version
+  ranges in NVD, so Office is reported as not assessed.
 - **Old installs produce long lists.** Chrome 120 matches about 4,000 CVEs
   in late 2026. The summary shows counts and the top 3 per app; the
   JSON/CSV hold everything.

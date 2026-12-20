@@ -39,6 +39,9 @@ DEFAULTS: Dict[str, Any] = {
             r"^vs_",
             r"^Intel\(R\) .*Driver",
             r"^NVIDIA .*(Driver|Container|PhysX)",
+            r"^Mozilla Maintenance Service$",
+            r"^Microsoft Visual Studio Installer$",
+            r"^Microsoft Windows Application Compatibility Fix Database$",
         ],
     },
     "sources": {

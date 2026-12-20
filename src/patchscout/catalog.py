@@ -14,6 +14,9 @@ Each entry:
   repology  Repology project name, for the latest version
   winget    regex on the winget PackageIdentifier (see identity.py)
 
+A cpe of "-" means "known product, not tracked in NVD": it is reported as
+not assessed instead of being matched to a similar-sounding NVD product.
+
 Contributions welcome: this list is the easiest place to improve accuracy.
 """
 
@@ -45,7 +48,7 @@ CATALOG: List[CatalogEntry] = [
     CatalogEntry(r"^opera$", "opera:opera_browser", cask="opera", winget=r"Opera\.Opera(\..+)?"),
     CatalogEntry(r"^zoom( workplace)?$|^zoom\.us$|^zoom$", "zoom:meetings", cask="zoom", winget=r"Zoom\.Zoom(\..+)?"),
     CatalogEntry(r"^slack$|^com\.slack\.slack$", "slack:slack", cask="slack", winget=r"SlackTechnologies\.Slack(\..+)?"),
-    CatalogEntry(r"^microsoft teams", "microsoft:teams", cask="microsoft-teams", winget=r"Microsoft\.Teams(\..+)?"),
+    CatalogEntry(r"^microsoft teams( \(work or school\)| classic| \(personal\))?$|^com\.microsoft\.teams2?$", "microsoft:teams", cask="microsoft-teams", winget=r"Microsoft\.Teams(\..+)?"),
     CatalogEntry(r"^discord$", "discord:discord", cask="discord", winget=r"Discord\.Discord(\..+)?"),
     CatalogEntry(r"^(microsoft )?visual studio code$|^code$|^com\.visualstudio\.code", "microsoft:visual_studio_code", cask="visual-studio-code", repology="vscode", winget=r"Microsoft\.VisualStudioCode(\.Insiders)?"),
     CatalogEntry(r"^notepad\+\+", r"notepad-plus-plus:notepad\+\+", repology="notepad++", winget=r"Notepad\+\+\.Notepad\+\+"),
@@ -91,6 +94,15 @@ CATALOG: List[CatalogEntry] = [
     CatalogEntry(r"^dropbox$", "dropbox:dropbox", cask="dropbox", winget=r"Dropbox\.Dropbox"),
     CatalogEntry(r"^1password", "1password:1password", cask="1password", winget=r"AgileBits\.1Password(\.Beta)?"),
     CatalogEntry(r"^tableau desktop", "tableau:tableau_desktop", winget=r"Tableau\.Desktop"),
+    CatalogEntry(r"^python launcher$", "-", winget=r"Python\.Launcher"),   # not CPython itself
+    CatalogEntry(r"^python install manager$|^python manager$", "-", winget=r"Python\.PythonInstallManager"),
+    CatalogEntry(r"^wazuh agent$|^wazuh$", "wazuh:wazuh", winget=r"Wazuh\.WazuhAgent"),
+    CatalogEntry(r"^globalprotect$", "paloaltonetworks:globalprotect"),
+    CatalogEntry(r"^crowdstrike (windows |falcon )?sensor$|^falcon$", "crowdstrike:falcon"),
+    CatalogEntry(r"^foxit pdf reader|^foxit reader", "foxit:pdf_reader", cask="foxitreader", winget=r"Foxit\.FoxitReader(\..+)?"),
+    CatalogEntry(r"^foxit pdf editor|^foxit phantompdf", "foxit:pdf_editor", cask="foxit-pdf-editor", winget=r"Foxit\.PhantomPDF(\..+)?"),
+    CatalogEntry(r"^ffmpeg$", "ffmpeg:ffmpeg", formula="ffmpeg", repology="ffmpeg"),
+    CatalogEntry(r"^hashicorp terraform$|^terraform$", "hashicorp:terraform", formula="terraform", winget=r"Hashicorp\.Terraform"),
     CatalogEntry(r"^java (\d+ )?update|^java\(tm\)|^jre", "oracle:jre", winget=r"Oracle\.JavaRuntimeEnvironment"),
 ]
 

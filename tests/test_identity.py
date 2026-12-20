@@ -56,6 +56,15 @@ class ResolveTests(unittest.TestCase):
         pg18 = App("PostgreSQL 18", "18.1", "", "windows-registry", identifier="HKLM\\PostgreSQL 18")
         self.assertIsNone(idx.resolve(pg18))          # no 18 package: refuse rather than pick 16 or 17
 
+    def test_installer_variants_do_not_win_on_version(self):
+        # Foxit.FoxitReader.Inno is an abandoned variant stuck at the installed version
+        data = {"winget": [
+            ["Foxit.FoxitReader", "Foxit PDF Reader", "Foxit Software Inc.", "2026.2.2.39862", "", [], [], []],
+            ["Foxit.FoxitReader.Inno", "Foxit PDF Reader", "Foxit Software Inc.", "2025.2.0.33046", "", [], [], []],
+        ], "casks": []}
+        app = App("Foxit PDF Reader", "2025.2.0.33046", "Foxit Software Inc.", "windows-registry", identifier="HKLM\\{F}")
+        self.assertEqual(IdentityIndex(data).resolve(app).id, "Foxit.FoxitReader")
+
     def test_publisher_must_agree(self):
         self.assertIsNone(self.idx.resolve(self.win("Notepad", "Totally Unrelated Ltd")))
         self.assertEqual(self.idx.resolve(self.win("Notepad", "Other Corp")).id, "Other.Notepad")

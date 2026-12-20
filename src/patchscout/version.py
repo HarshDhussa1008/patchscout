@@ -94,3 +94,28 @@ def is_outdated(installed: str, latest: str) -> bool | None:
     if short >= 3 and ni[:short] == nl[:short]:
         return False
     return compare(installed, latest) < 0
+
+
+def decode_python_msi(version: str) -> str:
+    """Python's Windows installer writes 3.14.6 as "3.14.6150.0"
+    (micro * 1000 + 150 for a final release). Turn it back into 3.14.6."""
+    parts = numeric_parts(version)
+    if len(parts) >= 3 and parts[2] >= 1000:
+        return f"{parts[0]}.{parts[1]}.{parts[2] // 1000}"
+    return version
+
+
+_NAME_VERSION = re.compile(r"(?<![\w.])(\d+(?:\.\d+){1,3})(?![\w.])")
+
+
+def effective_version(name: str, version: str, python: bool = False) -> str:
+    """The version to compare: decode known encodings, and prefer a more
+    precise version embedded in the display name ("Python 3.14.6" whose
+    DisplayVersion is only "3.14-64")."""
+    v = decode_python_msi(version) if python else version
+    have = numeric_parts(v)
+    for m in _NAME_VERSION.finditer(name or ""):
+        cand = numeric_parts(m.group(1))
+        if have and len(cand) > len(have) and cand[: len(have)] == have:
+            return m.group(1)
+    return v

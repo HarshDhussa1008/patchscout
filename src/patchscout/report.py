@@ -25,6 +25,12 @@ def _visible(f: AppFinding, min_severity: str):
     return [v for v in f.vulns if severity_rank(v.severity) <= limit or v.known_exploited]
 
 
+def _shown_version(f: AppFinding) -> str:
+    if f.version_used and f.version_used != f.app.version:
+        return f"{f.version_used} ({f.app.version})"
+    return f.app.version
+
+
 def summarize(result: ScanResult, min_severity: str = "LOW", top_n: int = 15) -> Dict[str, Any]:
     counts = {s: 0 for s in SEVERITY_ORDER}
     risky = []
@@ -45,7 +51,7 @@ def summarize(result: ScanResult, min_severity: str = "LOW", top_n: int = 15) ->
         top = sorted(vulns, key=lambda v: (not v.known_exploited, severity_rank(v.severity), -(v.score or 0)))
         risky.append({
             "name": f.app.name,
-            "version": f.app.version,
+            "version": _shown_version(f),
             "source": f.app.source,
             "latest": f.latest.latest_version if f.latest else ("distro" if f.app.os_package else ""),
             "counts": per,
@@ -64,7 +70,7 @@ def summarize(result: ScanResult, min_severity: str = "LOW", top_n: int = 15) ->
         (
             {
                 "name": f.app.name,
-                "version": f.app.version,
+                "version": _shown_version(f),
                 "latest": f.latest.latest_version,
                 "latest_source": f.latest.source,
                 "url": f.latest.url,
@@ -75,10 +81,9 @@ def summarize(result: ScanResult, min_severity: str = "LOW", top_n: int = 15) ->
         ),
         key=lambda r: r["name"].lower(),
     )
-    not_assessed = sorted(
-        (f.app.name for f in result.findings if not f.app.os_package and not f.assessed),
-        key=str.lower,
-    )
+    unassessed = [f for f in result.findings if not f.app.os_package and not f.assessed]
+    not_assessed = sorted((f.app.name for f in unassessed if not f.identity_id), key=str.lower)
+    no_cve_product = sorted((f.app.name for f in unassessed if f.identity_id), key=str.lower)
     identified = sum(1 for f in result.findings if f.identity_id)
     return {
         "host": result.host.hostname,
@@ -94,8 +99,11 @@ def summarize(result: ScanResult, min_severity: str = "LOW", top_n: int = 15) ->
         "risky_apps_total": len(risky),
         "outdated_apps": outdated[:top_n],
         "identified": identified,
-        "not_assessed_count": len(not_assessed),
+        "not_assessed_count": len(unassessed),
         "not_assessed_apps": not_assessed[: top_n * 3],
+        "not_assessed_unidentified": len(not_assessed),
+        "no_cve_product_apps": no_cve_product[: top_n * 3],
+        "no_cve_product_count": len(no_cve_product),
         "warnings": result.warnings,
         "sources": result.sources_used,
         "min_severity": min_severity,
@@ -113,6 +121,16 @@ def headline(s: Dict[str, Any]) -> str:
         f"({c['CRITICAL']} critical, {c['HIGH']} high, {s['known_exploited']} actively exploited), "
         f"{s['outdated_count']} outdated, {s['apps_scanned']} scanned"
     )
+
+
+def _not_assessed_groups(s: Dict[str, Any]):
+    groups = []
+    if s.get("not_assessed_unidentified", len(s.get("not_assessed_apps", []))):
+        groups.append(("Could not be identified", s.get("not_assessed_apps", []),
+                       s.get("not_assessed_unidentified", len(s.get("not_assessed_apps", [])))))
+    if s.get("no_cve_product_count"):
+        groups.append(("Identified, but not tracked in NVD", s["no_cve_product_apps"], s["no_cve_product_count"]))
+    return groups
 
 
 # ---------------------------------------------------------------- markdown
@@ -161,15 +179,12 @@ def to_markdown(s: Dict[str, Any]) -> str:
     if not has_findings(s):
         out += ["No known vulnerabilities or outdated applications found.", ""]
     if s.get("not_assessed_count"):
-        shown = s["not_assessed_apps"]
-        more = s["not_assessed_count"] - len(shown)
-        out += [
-            f"## Not assessed ({s['not_assessed_count']})",
-            "",
-            "No reliable product identity, so vulnerabilities were not checked: "
-            + ", ".join(_md(n) for n in shown) + (f" and {more} more" if more > 0 else "") + ".",
-            "",
-        ]
+        out += [f"## Not assessed ({s['not_assessed_count']})", ""]
+        for label, names, total in _not_assessed_groups(s):
+            more = total - len(names)
+            out.append(f"- **{label}:** " + ", ".join(_md(n) for n in names)
+                       + (f" and {more} more" if more > 0 else ""))
+        out.append("")
     if s["warnings"]:
         out += ["## Notes", ""] + [f"- {w}" for w in s["warnings"]] + [""]
     out.append("*Matches marked `heuristic` were guessed from the app name and may be wrong.*")
@@ -235,13 +250,11 @@ def to_html(s: Dict[str, Any]) -> str:
     if not has_findings(s):
         parts.append("<p>No known vulnerabilities or outdated applications found.</p>")
     if s.get("not_assessed_count"):
-        shown = s["not_assessed_apps"]
-        more = s["not_assessed_count"] - len(shown)
-        parts.append(
-            f'<h3>Not assessed ({s["not_assessed_count"]})</h3><p style="font-size:13px;color:#605e5c">'
-            "No reliable product identity, so vulnerabilities were not checked: "
-            + e(", ".join(shown)) + (f" and {more} more" if more > 0 else "") + ".</p>"
-        )
+        parts.append(f'<h3>Not assessed ({s["not_assessed_count"]})</h3><ul style="font-size:13px;color:#605e5c">')
+        for label, names, total in _not_assessed_groups(s):
+            more = total - len(names)
+            parts.append(f"<li><b>{e(label)}:</b> " + e(", ".join(names)) + (f" and {more} more" if more > 0 else "") + "</li>")
+        parts.append("</ul>")
     if s["warnings"]:
         parts.append("<h3>Notes</h3><ul>" + "".join(f"<li>{e(w)}</li>" for w in s["warnings"]) + "</ul>")
     parts.append('<p style="color:#a19f9d;font-size:12px">Generated by PatchScout. '

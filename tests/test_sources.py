@@ -2,7 +2,7 @@ import unittest
 
 from patchscout.catalog import lookup
 from patchscout.models import App
-from patchscout.sources.nvd import NvdSource, cve_affects, escape, name_tokens, split_cpe
+from patchscout.sources.nvd import NvdSource, cve_affects, escape, name_tokens, newest_known_version, split_cpe
 from patchscout.sources.osv import OsvSource, cvss3_base_score, ecosystem_from_os_release, severity_of
 from patchscout.sources.releases import ReleaseSource, slug
 
@@ -32,6 +32,30 @@ class NvdTests(unittest.TestCase):
         self.assertFalse(cve_affects(vague, "google", "chrome", "120.0"))
         unbounded = nvd_cve("CVE-5", CHROME)["cve"]
         self.assertFalse(cve_affects(unbounded, "google", "chrome", "120.0"))
+
+    def test_date_style_bounds_are_not_compared(self):
+        # Terraform Enterprise uses "v202107-1": never matches Terraform 1.15.8
+        tfe = nvd_cve("CVE-7", "cpe:2.3:a:hashicorp:terraform:*:*:*:*:*:*:*:*", versionEndExcluding="202107-1")["cve"]
+        self.assertFalse(cve_affects(tfe, "hashicorp", "terraform", "1.15.8"))
+        dated = nvd_cve("CVE-8", "cpe:2.3:a:ffmpeg:ffmpeg:*:*:*:*:*:*:*:*", versionEndExcluding="2025-01-13")["cve"]
+        self.assertFalse(cve_affects(dated, "ffmpeg", "ffmpeg", "9.1"))
+        # year-style versions on both sides still compare (Foxit 2025.x vs 2026.x)
+        foxit = nvd_cve("CVE-9", "cpe:2.3:a:foxit:pdf_reader:*:*:*:*:*:*:*:*", versionEndIncluding="2026.2.0.39747")["cve"]
+        self.assertTrue(cve_affects(foxit, "foxit", "pdf_reader", "2025.2.0.33046"))
+
+    def test_newest_known_version(self):
+        foxit = nvd_cve("CVE-9", "cpe:2.3:a:foxit:pdf_reader:*:*:*:*:*:*:*:*", versionEndIncluding="2026.2.0.39747")["cve"]
+        self.assertEqual(newest_known_version(foxit, "foxit", "pdf_reader", "2025.2.0.33046"), "2026.2.0.39747")
+        cur = nvd_cve("CVE-10", "cpe:2.3:a:ffmpeg:ffmpeg:*:*:*:*:*:*:*:*", versionEndIncluding="9.1")["cve"]
+        self.assertEqual(newest_known_version(cur, "ffmpeg", "ffmpeg", "9.1"), "")   # "up to 9.1" proves nothing newer
+
+    def test_guess_retries_without_generic_words(self):
+        def cpes(url, params, body):
+            if params["keywordSearch"] == "wazuh":
+                return {"products": [{"cpe": {"cpeName": "cpe:2.3:a:wazuh:wazuh:4.0:*:*:*:*:*:*:*"}}]}
+            return {"products": []}          # "agent wazuh": no title has both words
+        nvd = NvdSource(FakeHttp([(r"cpes/2\.0", cpes)]))
+        self.assertEqual(nvd.guess_product(App("Wazuh Agent", "4.12.0", "Wazuh, Inc.")), ("wazuh", "wazuh"))
 
     def test_platform_specific_cves(self):
         cve = nvd_cve("CVE-6", CHROME, versionEndExcluding="152.0")["cve"]
@@ -141,6 +165,9 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(lookup(App("Notepad++ (64-bit x64)", "8.6")).cpe, r"notepad-plus-plus:notepad\+\+")
         self.assertEqual(lookup(App("google-chrome-stable", "1", source="dpkg")).cask, "google-chrome")
         self.assertIsNone(lookup(App("Internal Tool", "1.0")))
+        # the Outlook add-in is not Teams (false positives on a real laptop)
+        self.assertIsNone(lookup(App("Microsoft Teams Meeting Add-in for Microsoft Office", "1.26.25904")))
+        self.assertEqual(lookup(App("Microsoft Teams", "25.1")).cpe, "microsoft:teams")
 
 
 if __name__ == "__main__":

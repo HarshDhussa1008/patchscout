@@ -94,6 +94,47 @@ class EndToEndTests(unittest.TestCase):
         self.assertTrue(f.outdated)
         self.assertEqual(seen, ["studio widget"])
 
+    def test_stale_latest_is_corrected_by_nvd_fix_data(self):
+        cve = nvd_cve("CVE-2026-0042", "cpe:2.3:a:foxit:pdf_reader:*:*:*:*:*:*:*:*", "HIGH", 7.8,
+                      versionEndIncluding="2026.2.0.39747")
+        http = FakeHttp([(r"cves/2\.0", {"totalResults": 1, "vulnerabilities": [cve]})])
+        stale = {"winget": [["Foxit.FoxitReader", "Foxit PDF Reader", "Foxit", "2025.2.0.33046", "", [], [], []]], "casks": []}
+        from patchscout.identity import IdentityIndex
+        apps = [App("Foxit PDF Reader", "2025.2.0.33046", "Foxit", "windows-registry", identifier="HKLM\\x")]
+        f = scan(self.cfg, apps=apps, http=http, progress=lambda m: None, index=IdentityIndex(stale)).findings[0]
+        self.assertEqual((f.latest.latest_version, f.latest.source, f.outdated), ("2026.2.0.39747", "nvd-fix-data", True))
+
+    def test_python_versions_are_decoded(self):
+        seen = []
+
+        def cves(url, params, body):
+            seen.append(1)
+            return {"totalResults": 1, "vulnerabilities": [
+                nvd_cve("CVE-2026-0101", "cpe:2.3:a:python:python:*:*:*:*:*:*:*:*", versionStartIncluding="3.14.0",
+                        versionEndExcluding="3.14.5")]}
+
+        http = FakeHttp([(r"cves/2\.0", cves)])
+        apps = [App("Python 3.14.6", "3.14-64", "Python Software Foundation", "windows-registry", identifier="HKLM\\a"),
+                App("Python 3.14.6 (64-bit)", "3.14.6150.0", "Python Software Foundation", "windows-registry", identifier="HKLM\\b")]
+        for f in scan(self.cfg, apps=apps, http=http, progress=lambda m: None, index=fake_index()).findings:
+            self.assertEqual(f.version_used, "3.14.6")
+            self.assertEqual(f.vulns, [])      # fixed in 3.14.5: 3.14.6 is not affected
+
+    def test_known_untracked_products_are_not_guessed(self):
+        http = FakeHttp([(r"cpes/2\.0", {"products": [{"cpe": {"cpeName": "cpe:2.3:a:python:python:3.0:*:*:*:*:*:*:*"}}]})])
+        apps = [App("Python Launcher", "3.14.6150.0", "Python Software Foundation", "windows-registry", identifier="HKLM\\l")]
+        f = scan(self.cfg, apps=apps, http=http, progress=lambda m: None, index=fake_index()).findings[0]
+        self.assertEqual((f.cpe, f.vulns, f.assessed), ("", [], False))
+
+    def test_fix_on_another_version_line_is_not_the_latest(self):
+        from patchscout.identity import IdentityIndex
+        idx = IdentityIndex({"winget": [["Python.Python.3.11", "Python 3.11", "Python Software Foundation", "3.11.9", "3.11.9150.0", [], [], []]], "casks": []})
+        cve = nvd_cve("CVE-2026-0102", "cpe:2.3:a:python:python:*:*:*:*:*:*:*:*", versionEndExcluding="3.13.14")
+        http = FakeHttp([(r"cves/2\.0", {"totalResults": 1, "vulnerabilities": [cve]})])
+        apps = [App("Python 3.11.9 (64-bit)", "3.11.9150.0", "Python Software Foundation", "windows-registry", identifier="HKLM\\p")]
+        f = scan(self.cfg, apps=apps, http=http, progress=lambda m: None, index=idx).findings[0]
+        self.assertEqual((f.latest.latest_version, f.outdated, len(f.vulns)), ("3.11.9", False, 1))
+
     def test_min_severity_hides_low(self):
         result = scan(self.cfg, apps=self.apps, http=fake_http(), progress=lambda m: None, index=fake_index())
         for f in result.findings:

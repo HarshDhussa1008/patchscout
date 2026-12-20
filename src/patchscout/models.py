@@ -44,6 +44,7 @@ class Vuln:
     known_exploited: bool = False   # listed in CISA KEV
     aliases: List[str] = field(default_factory=list)
     source: str = ""                # nvd / osv
+    newer_version: str = ""         # a released version newer than the installed one, per this CVE
 
 
 @dataclass
@@ -65,6 +66,7 @@ class AppFinding:
     identity_id: str = ""          # e.g. Google.Chrome, google-chrome
     identity_method: str = ""      # product-code / bundle-id / app-name / display-name / brew
     assessed: bool = True          # False: no reliable identity, vulnerabilities not checked
+    version_used: str = ""         # version actually compared, when it differs from the raw one
     errors: List[str] = field(default_factory=list)
 
     @property

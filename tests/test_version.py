@@ -1,6 +1,6 @@
 import unittest
 
-from patchscout.version import clean, compare, is_outdated
+from patchscout.version import clean, compare, decode_python_msi, effective_version, is_outdated
 
 
 class VersionTests(unittest.TestCase):
@@ -27,6 +27,17 @@ class VersionTests(unittest.TestCase):
         self.assertFalse(is_outdated("6.3.0 (44805)", "6.3.0.44805"))  # build-number noise
         self.assertIsNone(is_outdated("", "1.0"))
         self.assertIsNone(is_outdated("latest", "1.0"))
+
+
+    def test_python_registry_versions(self):
+        # seen on a real Windows laptop
+        self.assertEqual(decode_python_msi("3.14.6150.0"), "3.14.6")
+        self.assertEqual(decode_python_msi("3.11.9150.0"), "3.11.9")
+        self.assertEqual(decode_python_msi("3.14.6"), "3.14.6")
+        self.assertEqual(effective_version("Python 3.14.6", "3.14-64", python=True), "3.14.6")
+        self.assertEqual(effective_version("Python 3.11.9 (64-bit)", "3.11.9150.0", python=True), "3.11.9")
+        self.assertEqual(effective_version("Ollama version 0.40.22", "0.40.22"), "0.40.22")
+        self.assertEqual(effective_version("Snagit 2024", "24.1.0"), "24.1.0")   # unrelated number in name
 
 
 if __name__ == "__main__":
