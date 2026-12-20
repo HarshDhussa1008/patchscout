@@ -7,7 +7,7 @@ import platform
 import re
 import socket
 import sys
-from typing import Dict, Iterable, List
+from typing import Dict, Iterable, List, Optional
 
 from patchscout.models import App, HostInfo
 
@@ -40,11 +40,19 @@ def host_info(include_hostname: bool = True, include_username: bool = False) -> 
     )
 
 
-def collect(include_os_packages: bool = True, include_system_apps: bool = False) -> List[App]:
+def collect(include_os_packages: bool = True, include_system_apps: bool = False,
+            file_scan: bool = True, coverage: Optional[List[Dict[str, str]]] = None) -> List[App]:
+    """Collect installed apps. On Windows, file_scan adds portable apps found on
+    disk; programs that still can't be explained are appended to `coverage`."""
     if sys.platform.startswith("win"):
-        from patchscout.inventory import windows
+        from patchscout.inventory import files, windows
 
         apps = windows.collect()
+        if file_scan:
+            found, gaps = files.discover(apps)
+            apps += found
+            if coverage is not None:
+                coverage.extend(gaps)
     elif sys.platform == "darwin":
         from patchscout.inventory import macos
 

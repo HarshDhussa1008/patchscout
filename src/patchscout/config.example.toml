@@ -16,6 +16,7 @@ workers = 4
 [inventory]
 include_os_packages = true    # dpkg/rpm on Linux
 include_system_apps = false   # /System/Applications on macOS
+file_scan = true              # Windows: find portable apps and list coverage gaps
 # exclude = ['^Microsoft Visual C\+\+ .*Redistributable', 'Language Pack']   # replaces the defaults
 
 [sources]

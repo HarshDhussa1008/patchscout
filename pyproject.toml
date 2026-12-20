@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "patchscout"
-version = "0.2.3"
+version = "0.3.0"
 description = "Background agent that inventories installed applications, finds known vulnerabilities and newer releases, and sends a summary to MS Teams or email."
 readme = "README.md"
 license = { text = "MIT" }

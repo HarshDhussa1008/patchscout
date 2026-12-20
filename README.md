@@ -82,11 +82,30 @@ Each scan writes four files:
 
 | Platform | Inventory source | Vulnerabilities | Latest version |
 |---|---|---|---|
-| Windows | Registry Uninstall keys (HKLM 64/32-bit, HKCU) and MSIX/Store packages (`Get-AppxPackage`) | NVD | Homebrew cask/formula, Repology |
+| Windows | Registry Uninstall keys (HKLM 64/32-bit, HKCU), MSIX/Store packages (`Get-AppxPackage`), and portable apps found through running programs, shortcuts and common folders | NVD | Homebrew cask/formula, Repology |
 | macOS | `/Applications`, `~/Applications` (Info.plist), Homebrew | NVD | Homebrew, Repology |
 | Linux | dpkg / rpm, snap, flatpak | **OSV.dev** for distro packages (Debian, Ubuntu, Rocky, Alma); NVD for desktop apps | Homebrew, Repology |
 
 CVEs that CISA lists as **Known Exploited** are flagged and sorted to the top.
+
+### Coverage check (Windows)
+
+No single list of installed software is complete. Zip-extracted tools, apps
+copied into place and leftovers from removed installers never register
+anywhere. So PatchScout also looks at what is actually there:
+
+- every **running program**, every **Start Menu and Desktop shortcut**, and
+  `.exe` files in the usual portable-app folders (`%LOCALAPPDATA%\Programs`,
+  Downloads, Desktop, `C:\Tools`, `~\Tools`, `~\bin`);
+- for each, it reads the product name, version and company stamped into the file.
+
+Files that belong to Windows or to an app already in the inventory are
+ignored. Portable apps in user folders are added to the inventory (source
+`windows-file`) and checked like any other app. Whatever is left is listed
+under **Coverage gaps** in the report: programs under Program Files with no
+installer record, and running programs that carry no version information.
+That list shows where the inventory is incomplete instead of hiding it.
+Turn it off with `file_scan = false` under `[inventory]`.
 
 ## Send the summary to Teams
 
@@ -225,8 +244,10 @@ from a short list you can fix once, by adding it to the catalog.
   JSON/CSV hold everything.
 - **First scans are slow without an NVD key** (about 6 s per request). Results
   are cached in `~/.patchscout/cache.sqlite3`: CVEs for 1 day, CPE matches for 30 days.
-- **Not covered yet:** Microsoft Store/Appx apps, browser extensions, OS-level
-  patches (Windows KBs, macOS updates), and language packages (pip, npm).
+- **Not covered yet:** browser extensions, OS-level patches (Windows KBs,
+  macOS updates), language packages (pip, npm), Scoop/Chocolatey, and other
+  users' per-user installs. The coverage check (Windows only for now) lists
+  running programs that none of the collectors explain.
 
 ## Privacy
 
@@ -249,8 +270,11 @@ your organisation's policy before deploying this on corporate machines.**
 ## Roadmap
 
 - [x] Identity resolution through winget ProductCodes and Homebrew bundle IDs
-- [ ] Inventory: Microsoft Store (Appx) apps, Chocolatey, Mac App Store
-- [ ] Read version and signer from the executable (PE VersionInfo, Authenticode)
+- [x] Inventory: Microsoft Store (MSIX/Appx) apps
+- [x] Portable apps and coverage gaps from running programs and shortcuts (Windows)
+- [ ] Inventory: Scoop, Chocolatey, Mac App Store; coverage check on macOS/Linux
+- [ ] Windows and macOS OS update level
+- [ ] Read the signer from the executable (Authenticode)
 - [ ] Fleet mode: rank "not assessed" apps across all machines to prioritise catalog work
 - [ ] endoflife.date: flag end-of-life products (old Java, Python, Node)
 - [ ] GitHub Security Advisories as a second CVE source

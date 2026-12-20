@@ -21,7 +21,7 @@ class App:
     name: str
     version: str
     publisher: str = ""
-    source: str = ""            # windows-registry, windows-appx, macos-app, dpkg, rpm, snap, flatpak, brew, brew-cask
+    source: str = ""            # windows-registry, windows-appx, windows-file, macos-app, dpkg, rpm, snap, flatpak, brew, brew-cask
     identifier: str = ""        # bundle id / package name / registry key
     location: str = ""
     os_package: bool = False    # managed by the Linux distro's package manager
@@ -111,6 +111,7 @@ class ScanResult:
     sources_used: List[str] = field(default_factory=list)
     warnings: List[str] = field(default_factory=list)
     tool_version: str = ""
+    coverage_gaps: List[Dict[str, str]] = field(default_factory=list)
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -120,5 +121,6 @@ class ScanResult:
             "finished_at": self.finished_at,
             "sources_used": self.sources_used,
             "warnings": self.warnings,
+            "coverage_gaps": self.coverage_gaps,
             "findings": [f.to_dict() for f in self.findings],
         }

@@ -71,16 +71,25 @@ def cmd_inventory(args, cfg) -> int:
     from patchscout.inventory import apply_excludes, collect
 
     inv = cfg["inventory"]
-    apps = apply_excludes(collect(inv["include_os_packages"], inv["include_system_apps"]), inv["exclude"])
+    gaps: list = []
+    apps = apply_excludes(collect(inv["include_os_packages"], inv["include_system_apps"],
+                                  inv.get("file_scan", True), gaps), inv["exclude"])
     if args.json:
         from dataclasses import asdict
 
         print(json.dumps([asdict(a) for a in apps], indent=2))
+        if gaps:
+            print(f"{len(gaps)} coverage gaps (run without --json to list them)", file=sys.stderr)
     else:
         width = min(60, max((len(a.name) for a in apps), default=10))
         for a in apps:
             print(f"{a.name[:width]:<{width}}  {a.version:<24}  {a.source}")
         print(f"\n{len(apps)} applications/packages")
+        if gaps:
+            print(f"\nCoverage gaps: {len(gaps)} programs not explained by any installer record")
+            for g in gaps:
+                label = " ".join(x for x in (g["product"], g["version"]) if x)
+                print(f"  {g['path']}  {('(' + label + ')') if label else ''}  - {g['reason']}")
     return 0
 
 

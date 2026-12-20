@@ -174,7 +174,7 @@ class IdentityIndex:
             pid = self._by_family.get(app.identifier.lower())
             if pid:
                 return self._winget_identity(pid, "package-family")
-        if app.source in ("windows-registry", "windows-appx"):
+        if app.source in ("windows-registry", "windows-appx", "windows-file"):
             key = app.identifier.split("\\", 1)[-1].lower()
             if app.source == "windows-registry" and key in self._by_code:
                 pid = self._pick_winget(self._by_code[key], App(app.name, app.version))  # code is strong: skip publisher gate

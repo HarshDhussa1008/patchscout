@@ -38,10 +38,12 @@ def scan(
     started = _now()
     host = host_info(g["include_hostname"], g["include_username"])
     warnings: List[str] = []
+    coverage: List[dict] = []
 
     if apps is None:
         say("Collecting installed applications...")
-        apps = collect(inv["include_os_packages"], inv["include_system_apps"])
+        apps = collect(inv["include_os_packages"], inv["include_system_apps"],
+                       inv.get("file_scan", True), coverage)
     apps = apply_excludes(apps, inv.get("exclude", []))
     say(f"Found {len(apps)} applications/packages")
 
@@ -185,4 +187,5 @@ def scan(
         sources_used=sources_used,
         warnings=warnings,
         tool_version=__version__,
+        coverage_gaps=coverage,
     )
