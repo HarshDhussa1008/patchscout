@@ -94,6 +94,8 @@ CATALOG: List[CatalogEntry] = [
     CatalogEntry(r"^dropbox$", "dropbox:dropbox", cask="dropbox", winget=r"Dropbox\.Dropbox"),
     CatalogEntry(r"^1password", "1password:1password", cask="1password", winget=r"AgileBits\.1Password(\.Beta)?"),
     CatalogEntry(r"^tableau desktop", "tableau:tableau_desktop", winget=r"Tableau\.Desktop"),
+    CatalogEntry(r"^claude$|^com\.anthropic\.claudefordesktop$", "-", cask="claude", winget=r"Anthropic\.Claude"),   # desktop app: not in NVD
+    CatalogEntry(r"^claude code$", "anthropic:claude_code", cask="claude-code", winget=r"Anthropic\.ClaudeCode"),
     CatalogEntry(r"^python launcher$", "-", winget=r"Python\.Launcher"),   # not CPython itself
     CatalogEntry(r"^python install manager$|^python manager$", "-", winget=r"Python\.PythonInstallManager"),
     CatalogEntry(r"^wazuh agent$|^wazuh$", "wazuh:wazuh", winget=r"Wazuh\.WazuhAgent"),

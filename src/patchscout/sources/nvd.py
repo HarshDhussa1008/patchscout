@@ -260,6 +260,10 @@ class NvdSource:
             ptoks = name_tokens(unescape(product).replace("_", " "))
             if not ptoks:
                 continue
+            # A product name with words the app's name lacks is a different,
+            # more specific product: "Claude" must not become "claude_code".
+            if ptoks - tokens:
+                continue
             overlap = len(tokens & ptoks) / len(tokens | ptoks)
             vtoks = name_tokens(unescape(vendor).replace("_", " "))
             if vtoks & (pub_tokens | tokens):

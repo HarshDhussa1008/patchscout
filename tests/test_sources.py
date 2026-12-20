@@ -49,6 +49,12 @@ class NvdTests(unittest.TestCase):
         cur = nvd_cve("CVE-10", "cpe:2.3:a:ffmpeg:ffmpeg:*:*:*:*:*:*:*:*", versionEndIncluding="9.1")["cve"]
         self.assertEqual(newest_known_version(cur, "ffmpeg", "ffmpeg", "9.1"), "")   # "up to 9.1" proves nothing newer
 
+    def test_guess_rejects_more_specific_products(self):
+        data = {"products": [{"cpe": {"cpeName": "cpe:2.3:a:anthropic:claude_code:2.1.0:*:*:*:*:*:*:*"}}]}
+        nvd = NvdSource(FakeHttp([(r"cpes/2\.0", data)]))
+        self.assertIsNone(nvd.guess_product(App("Claude", "1.0", "Anthropic, PBC")))
+        self.assertEqual(nvd.guess_product(App("Claude Code", "2.1.0", "Anthropic PBC")), ("anthropic", "claude_code"))
+
     def test_guess_retries_without_generic_words(self):
         def cpes(url, params, body):
             if params["keywordSearch"] == "wazuh":
@@ -167,6 +173,8 @@ class ReleaseTests(unittest.TestCase):
         self.assertIsNone(lookup(App("Internal Tool", "1.0")))
         # the Outlook add-in is not Teams (false positives on a real laptop)
         self.assertIsNone(lookup(App("Microsoft Teams Meeting Add-in for Microsoft Office", "1.26.25904")))
+        self.assertEqual(lookup(App("Claude", "1.0")).cpe, "-")
+        self.assertEqual(lookup(App("Claude Code", "2.1.0")).cpe, "anthropic:claude_code")
         self.assertEqual(lookup(App("Microsoft Teams", "25.1")).cpe, "microsoft:teams")
 
 
