@@ -138,6 +138,8 @@ def summarize(result: ScanResult, min_severity: str = "LOW", top_n: int = 15) ->
         versions = ", ".join(dict.fromkeys(f.app.version for f in group))
         fixes = [f.latest.latest_version for f in group if f.latest]
         latest = max(fixes, key=cmp_to_key(compare)) if fixes else ""
+        if latest and compare(latest, group[-1].app.version) <= 0:
+            latest = f"{latest} (no fix listed yet for {group[-1].app.version})"
         where = where_label(" | ".join(f.app.location for f in group if f.app.location))
         risky_pkgs.append(_vuln_row(f"{group[0].app.name} ({eco})", versions, group, vulns, latest, where))
     # libraries inside apps: one row per library, listing the apps that ship it
@@ -151,7 +153,10 @@ def summarize(result: ScanResult, min_severity: str = "LOW", top_n: int = 15) ->
             f.app.version + (f" ({f.app.binaries[0]})" if f.app.binaries else "") for f in group))
         fixes = [f.latest.latest_version for f in group if f.latest]
         latest = max(fixes, key=cmp_to_key(compare)) if fixes else ""
-        hosts = list(dict.fromkeys(f"{f.app.bundled_in} {f.app.version}" if len({g.app.version for g in group}) > 1
+        newest = group[-1].app.version
+        if latest and compare(latest, newest) <= 0:
+            latest = f"{latest} (no fix listed yet for {newest})"
+        hosts = list(dict.fromkeys(f"{f.app.bundled_in}: {f.app.version}" if len({g.app.version for g in group}) > 1
                                    else f.app.bundled_in for f in group))
         where = ", ".join(hosts[:4]) + (f" +{len(hosts) - 4} more" if len(hosts) > 4 else "")
         name = "Electron" if group[0].app.name == "electron" else group[0].app.name
@@ -261,9 +266,11 @@ def to_markdown(s: Dict[str, Any]) -> str:
         "",
         f"*{s['os']} · generated {s['generated']} · sources: {', '.join(s['sources']) or 'offline'}*",
         "",
-        "| Apps scanned | Vulnerable apps | Packages scanned | Vulnerable packages | Critical | High | Medium | Low | Unrated | Actively exploited (KEV) | Outdated apps |",
-        "|---|---|---|---|---|---|---|---|---|---|---|",
+        "| Apps scanned | Vulnerable apps | Packages scanned | Vulnerable packages | Vulnerable libraries in apps "
+        "| Critical | High | Medium | Low | Unrated | Actively exploited (KEV) | Outdated apps |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|",
         f"| {s['apps_scanned']} | {s['apps_with_vulns']} | {s.get('packages_scanned', 0)} | {s.get('packages_with_vulns', 0)} | "
+        f"{s.get('bundled_with_vulns', 0)} | "
         f"{c['CRITICAL']} | {c['HIGH']} | {c['MEDIUM']} | {c['LOW']} | {c['UNKNOWN']} | {s['known_exploited']} | {s['outdated_count']} |",
         "",
     ]

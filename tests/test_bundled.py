@@ -87,6 +87,14 @@ class ScanFolderTests(unittest.TestCase):
         slack_app = next(a for a in found if a.bundled_in == "slack")
         self.assertEqual(slack_app.binaries, ["Chromium 128.0.6613.36"])
 
+    def test_host_names_from_folders(self):
+        root = os.path.join(os.sep, "pf")
+        j = lambda *p: os.path.join(root, *p)
+        self.assertEqual(bundled._host(j("Python", "Python311", "DLLs", "libcrypto-3.dll"), [], root), "Python311")
+        self.assertEqual(bundled._host(j("Amazon", "AWSCLIV2", "libcrypto-3.dll"), [], root), "AWSCLIV2")
+        self.assertEqual(bundled._host(j("Tool", "mingw64", "bin", "zlib1.dll"), [], root), "Tool")
+        self.assertEqual(bundled._host(j("quickwork", "libcrypto.dll"), [], root), "quickwork")
+
     def test_time_budget(self):
         with tempfile.TemporaryDirectory() as root:
             write(os.path.join(root, "A", "zlib1.dll"), b"MZ inflate 1.2.11 Copyright\x00")
@@ -129,6 +137,7 @@ class BundledScanTests(unittest.TestCase):
         self.assertEqual(set(rows), {"OpenSSL", "Electron"})
         self.assertEqual(rows["OpenSSL"]["latest"], "3.0.15")
         self.assertEqual(rows["OpenSSL"]["where"], "Git, Python 3.11.9 (64-bit)")
+        self.assertEqual(rows["Electron"]["where"], "Slack")
         self.assertEqual(rows["Electron"]["version"], "32.1.0 (Chromium 128.0.6613.36)")
         self.assertEqual(rows["Electron"]["latest"], "32.2.1")
         self.assertEqual((s["risky_apps"], s["risky_packages"], s["outdated_apps"], s["not_assessed_count"]), ([], [], [], 0))
@@ -138,3 +147,18 @@ class BundledScanTests(unittest.TestCase):
         self.assertIn("## Vulnerable libraries inside apps (2 of 2)", md)
         self.assertIn("2 vulnerable libraries inside apps", report.headline(s))
         self.assertIn("Electron", report.to_html(s))
+
+    def test_no_fix_listed_and_host_versions(self):
+        from patchscout.models import AppFinding, HostInfo, Release, ScanResult, Vuln
+
+        def finding(version, host, fix):
+            f = AppFinding(App("SQLite", version, source="bundled", identifier=host, bundled_in=host),
+                           vulns=[Vuln(f"CVE-{version}", "HIGH")])
+            f.latest = Release(fix, "nvd-fix-data") if fix else None
+            return f
+
+        r = ScanResult(HostInfo("h", "Windows", "11", "AMD64"), "t0", "t1",
+                       [finding("3.45.1", "Python311", "3.54.1"), finding("3.54.1", "opengrep", "")])
+        row = report.summarize(r, "LOW", 10)["risky_bundled"][0]
+        self.assertEqual(row["latest"], "3.54.1 (no fix listed yet for 3.54.1)")
+        self.assertEqual(row["where"], "Python311: 3.45.1, opengrep: 3.54.1")

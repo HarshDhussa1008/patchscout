@@ -94,6 +94,9 @@ CATALOG: List[CatalogEntry] = [
     CatalogEntry(r"^dropbox$", "dropbox:dropbox", cask="dropbox", winget=r"Dropbox\.Dropbox"),
     CatalogEntry(r"^1password", "1password:1password", cask="1password", winget=r"AgileBits\.1Password(\.Beta)?"),
     CatalogEntry(r"^tableau desktop", "tableau:tableau_desktop", winget=r"Tableau\.Desktop"),
+    # the new Outlook (a Store app, versions 1.yyyy.mmdd) is not classic Outlook, which NVD tracks
+    # as microsoft:outlook with 16.x versions; matching it by name gives wrong CVEs
+    CatalogEntry(r"^outlook for windows$|^microsoft\.outlookforwindows$", "-", winget=r"Microsoft\.Outlook"),
     CatalogEntry(r"^claude$|^com\.anthropic\.claudefordesktop$", "-", cask="claude", winget=r"Anthropic\.Claude"),   # desktop app: not in NVD
     CatalogEntry(r"^claude code$", "anthropic:claude_code", cask="claude-code", winget=r"Anthropic\.ClaudeCode"),
     CatalogEntry(r"^python launcher$", "-", winget=r"Python\.Launcher"),   # not CPython itself

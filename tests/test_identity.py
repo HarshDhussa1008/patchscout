@@ -95,6 +95,10 @@ class LoadTests(unittest.TestCase):
         self.assertGreater(len(idx.casks), 1000)
         self.assertEqual(idx.resolve(App("Google Chrome", "1", "Google LLC", "windows-registry", identifier="HKLM\\x")).id, "Google.Chrome")
 
+    def test_new_outlook_is_not_classic_outlook(self):
+        app = App("Outlook for Windows", "1.2026.1207.200", "Microsoft Corporation", "windows-appx")
+        self.assertEqual(catalog.lookup(app).cpe, "-")
+
     def test_appx_package_family(self):
         idx = fake_index()
         claude = App("Claude", "19.28495.1.0", "Anthropic, PBC", "windows-appx", identifier="Claude_pzs8sxrjxfjjc")

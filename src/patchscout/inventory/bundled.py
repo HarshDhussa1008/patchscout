@@ -187,6 +187,9 @@ def _walk(root: str, max_depth: int, deadline: float) -> Iterator[Tuple[str, Lis
                 continue
 
 
+_ARCH_DIR = re.compile(r"^(mingw|ucrt|clang)(32|64)$|^(x|win|lib|amd|arm)(32|64|86)$|^x86_64$|^bin\d*$", re.I)
+
+
 def _host(path: str, apps: List[App], root: str) -> str:
     """Name of the app that ships `path`: the inventoried app with the longest
     matching install folder, else the first folder below the search root."""
@@ -202,7 +205,12 @@ def _host(path: str, apps: List[App], root: str) -> str:
     for part in rel:
         if part.lower().endswith(".app"):
             return part[:-4]
-    return rel[0] if rel and rel[0] not in (".", "..") else os.path.basename(path)
+    if not rel or rel[0] in (".", ".."):
+        return os.path.basename(path)
+    # "Python\Python311\DLLs", "Amazon\AWSCLIV2": the second folder names the product better
+    if len(rel) >= 3 and re.search(r"\d", rel[1]) and not _ARCH_DIR.match(rel[1]):
+        return rel[1]
+    return rel[0]
 
 
 def scan_folders(roots: Iterable[Tuple[str, int]], apps: List[App], budget_seconds: float = 120) -> List[App]:
